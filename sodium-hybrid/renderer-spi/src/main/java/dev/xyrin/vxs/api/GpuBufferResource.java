@@ -32,11 +32,8 @@ public final class GpuBufferResource implements AutoCloseable {
                 "allocator returned null buffer"
         );
         if (buffer.sizeBytes() < sizeBytes) {
-            try {
-                allocator.destroyBuffer(buffer);
-            } finally {
-                throw new IllegalStateException("Allocator returned a buffer smaller than requested");
-            }
+            allocator.destroyBuffer(buffer);
+            throw new IllegalStateException("Allocator returned a buffer smaller than requested");
         }
         return new GpuBufferResource(allocator, buffer);
     }
