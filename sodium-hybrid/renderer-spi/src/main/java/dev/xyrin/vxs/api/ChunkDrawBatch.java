@@ -8,6 +8,7 @@ public record ChunkDrawBatch(
         TerrainPass pass,
         GpuBufferRef vertexBuffer,
         GpuBufferRef indexBuffer,
+        IndexType indexType,
         int indexCount,
         int firstIndex,
         int baseVertex,
@@ -16,13 +17,15 @@ public record ChunkDrawBatch(
         float offsetZ
 ) {
     public ChunkDrawBatch {
-        if (pass == null || vertexBuffer == null || indexBuffer == null) {
-            throw new IllegalArgumentException("Pass and GPU buffers are required");
+        if (pass == null || vertexBuffer == null || indexBuffer == null || indexType == null) {
+            throw new IllegalArgumentException("Pass, buffers, and index type are required");
         }
         if (indexCount <= 0 || firstIndex < 0) {
             throw new IllegalArgumentException("Invalid indexed draw range");
         }
-        long requiredIndexBytes = ((long) firstIndex + indexCount) * Integer.BYTES;
+
+        long endIndex = (long) firstIndex + indexCount;
+        long requiredIndexBytes = endIndex * indexType.sizeBytes();
         if (requiredIndexBytes > indexBuffer.sizeBytes()) {
             throw new IllegalArgumentException("Indexed draw exceeds index buffer bounds");
         }
