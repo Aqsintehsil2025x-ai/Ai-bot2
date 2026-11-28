@@ -24,14 +24,32 @@ class DeferredGpuBufferReleaserTest {
         assertEquals(0, releaser.poll());
         assertEquals(1, releaser.pendingCount());
         assertFalse(resource.isClosed());
-        assertEquals(List.of("create"), allocator.events);
+        assertEquals(List.of("create", "destroy:ok:51"), allocator.events);
 
         completed.set(true);
 
         assertEquals(1, releaser.poll());
         assertEquals(0, releaser.pendingCount());
         assertTrue(resource.isClosed());
-        assertEquals(List.of("create", "destroy"), allocator.events);
+        assertEquals(List.of("create", "destroy:ok:51"), allocator.events);
+    }
+
+    @Test
+    void keepsEntryQueuedWhenBackendReleaseFailsThenRetries() {
+        RecordingAllocator allocator = new RecordingAllocator();
+        GpuBufferResource resource = GpuBufferResource.allocate(allocator, 128, BufferUsage.INDEX);
+        DeferredGpuBufferReleaser releaser = new DeferredGpuBufferReleaser();
+        releaser.retire(resource, () -> true);
+        allocator.failNextDestroy = true;
+
+        assertThrows(IllegalStateException.class, releaser::poll);
+        assertEquals(1, releaser.pendingCount());
+        assertFalse(resource.isClosed());
+
+        assertEquals(1, releaser.poll());
+        assertEquals(0, releaser.pendingCount());
+        assertTrue(resource.isClosed());
+        assertEquals(List.of("create", "destroy:failed:51", "destroy:ok:51"), allocator.events);
     }
 
     @Test
@@ -46,6 +64,7 @@ class DeferredGpuBufferReleaserTest {
 
     private static final class RecordingAllocator implements GpuBufferAllocator {
         private final List<String> events = new ArrayList<>();
+        private boolean failNextDestroy;
 
         @Override
         public GpuBufferRef createBuffer(long sizeBytes, BufferUsage usage) {
@@ -55,7 +74,12 @@ class DeferredGpuBufferReleaserTest {
 
         @Override
         public void destroyBuffer(GpuBufferRef buffer) {
-            events.add("destroy");
+            if (failNextDestroy) {
+                failNextDestroy = false;
+                events.add("destroy:failed:" + buffer.handle());
+                throw new IllegalStateException("simulated backend failure");
+            }
+            events.add("destroy:ok:" + buffer.handle());
         }
     }
 }
