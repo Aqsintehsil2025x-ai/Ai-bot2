@@ -29,6 +29,22 @@ class GpuBufferResourceTest {
     }
 
     @Test
+    void retriesCloseWhenBackendDestructionFails() {
+        RecordingAllocator allocator = new RecordingAllocator();
+        GpuBufferResource resource = GpuBufferResource.allocate(allocator, 64, BufferUsage.VERTEX);
+        allocator.failNextDestroy = true;
+
+        assertThrows(IllegalStateException.class, resource::close);
+        assertFalse(resource.isClosed());
+        assertEquals(new GpuBufferRef(41, 256), resource.buffer());
+
+        resource.close();
+
+        assertTrue(resource.isClosed());
+        assertEquals(List.of("create:64:VERTEX", "destroy:41:failed", "destroy:41"), allocator.events);
+    }
+
+    @Test
     void rejectsNonPositiveAllocationSizeBeforeCallingBackend() {
         RecordingAllocator allocator = new RecordingAllocator();
 
@@ -50,6 +66,7 @@ class GpuBufferResourceTest {
     private static final class RecordingAllocator implements GpuBufferAllocator {
         private final List<String> events = new ArrayList<>();
         private long returnedSize = 256;
+        private boolean failNextDestroy;
 
         @Override
         public GpuBufferRef createBuffer(long sizeBytes, BufferUsage usage) {
@@ -59,6 +76,11 @@ class GpuBufferResourceTest {
 
         @Override
         public void destroyBuffer(GpuBufferRef buffer) {
+            if (failNextDestroy) {
+                failNextDestroy = false;
+                events.add("destroy:" + buffer.handle() + ":failed");
+                throw new IllegalStateException("simulated backend failure");
+            }
             events.add("destroy:" + buffer.handle());
         }
     }
