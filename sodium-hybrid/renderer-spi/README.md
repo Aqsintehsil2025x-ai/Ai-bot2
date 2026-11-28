@@ -5,9 +5,10 @@ This is the first clean-room code milestone for Vulkan × Sodium: a small Java A
 ## Implemented
 - Backend-neutral terrain pass identifiers.
 - Opaque GPU buffer references with basic validation.
-- Immutable indexed chunk draw batches.
+- Explicit UINT16 and UINT32 index formats.
+- Immutable indexed chunk draw batches with byte-accurate index-range validation.
 - A renderer coordinator that submits batches through a Vulkan command sink and closes the pass in a finally block.
-- Unit tests for pass routing, mismatched batches, cleanup, and index-buffer bounds.
+- Unit tests for pass routing, mismatched batches, cleanup, both index formats, and index-buffer bounds.
 
 ## Not implemented yet
 - No Minecraft/Fabric entrypoint or mod metadata.
