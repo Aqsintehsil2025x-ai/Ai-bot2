@@ -24,6 +24,10 @@ public final class DeferredGpuBufferReleaser {
     /**
      * Releases every buffer whose completion signal has fired.
      *
+     * <p>If a backend release throws, the failing entry remains queued and the
+     * exception is propagated. Earlier entries successfully released in this
+     * poll remain removed.</p>
+     *
      * @return number of buffers released during this poll
      */
     public int poll() {
@@ -32,8 +36,8 @@ public final class DeferredGpuBufferReleaser {
         while (iterator.hasNext()) {
             RetiredBuffer retired = iterator.next();
             if (retired.completion().isComplete()) {
-                iterator.remove();
                 retired.resource().close();
+                iterator.remove();
                 released++;
             }
         }
