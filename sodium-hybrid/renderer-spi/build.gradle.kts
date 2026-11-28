@@ -22,4 +22,5 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    dependsOn(":vulkan-lwjgl-adapter:test")
 }
