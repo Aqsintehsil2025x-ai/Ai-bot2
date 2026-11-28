@@ -39,7 +39,7 @@ public final class VulkanChunkRenderer {
                 }
 
                 commands.bindVertexBuffer(0, batch.vertexBuffer());
-                commands.bindIndexBuffer(batch.indexBuffer());
+                commands.bindIndexBuffer(batch.indexBuffer(), batch.indexType());
                 commands.pushChunkOffset(batch.offsetX(), batch.offsetY(), batch.offsetZ());
                 commands.drawIndexed(batch.indexCount(), batch.firstIndex(), batch.baseVertex());
             }
