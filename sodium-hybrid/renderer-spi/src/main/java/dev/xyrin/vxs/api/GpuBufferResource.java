@@ -49,11 +49,19 @@ public final class GpuBufferResource implements AutoCloseable {
         return closed;
     }
 
+    /**
+     * Releases the backend allocation.
+     *
+     * <p>The allocator contract requires destroyBuffer to be atomic with respect
+     * to failure: if it throws, the allocation must remain valid so the caller
+     * can retry. This wrapper marks the resource closed only after destruction
+     * succeeds.</p>
+     */
     @Override
     public void close() {
         if (!closed) {
-            closed = true;
             allocator.destroyBuffer(buffer);
+            closed = true;
         }
     }
 }
