@@ -1,0 +1,27 @@
+name: Renderer SPI
+
+on:
+  push:
+    branches:
+      - feature/sodium-hybrid-mc26.3
+    paths:
+      - 'sodium-hybrid/renderer-spi/**'
+      - '.github/workflows/renderer-spi.yml'
+  pull_request:
+    paths:
+      - 'sodium-hybrid/renderer-spi/**'
+      - '.github/workflows/renderer-spi.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run renderer SPI tests
+        working-directory: sodium-hybrid/renderer-spi
+        run: gradle test
