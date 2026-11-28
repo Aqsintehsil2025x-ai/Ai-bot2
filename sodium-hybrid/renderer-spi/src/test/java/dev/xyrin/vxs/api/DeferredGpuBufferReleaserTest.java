@@ -24,7 +24,7 @@ class DeferredGpuBufferReleaserTest {
         assertEquals(0, releaser.poll());
         assertEquals(1, releaser.pendingCount());
         assertFalse(resource.isClosed());
-        assertEquals(List.of("create",), allocator.events);
+        assertEquals(List.of("create"), allocator.events);
 
         completed.set(true);
 
