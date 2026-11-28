@@ -11,7 +11,7 @@ public interface VulkanCommandSink {
 
     void bindVertexBuffer(int binding, GpuBufferRef buffer);
 
-    void bindIndexBuffer(GpuBufferRef buffer);
+    void bindIndexBuffer(GpuBufferRef buffer, IndexType indexType);
 
     void pushChunkOffset(float x, float y, float z);
 
