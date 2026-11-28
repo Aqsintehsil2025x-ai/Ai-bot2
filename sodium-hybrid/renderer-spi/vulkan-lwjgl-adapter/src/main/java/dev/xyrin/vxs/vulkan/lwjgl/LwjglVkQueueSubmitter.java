@@ -13,7 +13,6 @@ import org.lwjgl.vulkan.VkSubmitInfo;
 import java.nio.LongBuffer;
 import java.util.Objects;
 
-import static org.lwjgl.vulkan.VK10.VK_FENCE_CREATE_INFO;
 import static org.lwjgl.vulkan.VK10.VK_SUCCESS;
 import static org.lwjgl.vulkan.VK10.vkCreateFence;
 import static org.lwjgl.vulkan.VK10.vkDestroyFence;
