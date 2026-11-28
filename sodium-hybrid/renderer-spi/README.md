@@ -10,13 +10,14 @@ This is the first clean-room code milestone for Vulkan × Sodium: a small Java A
 - A renderer coordinator that submits batches through a Vulkan command sink and closes the pass in a finally block.
 - A backend-neutral GPU buffer allocator contract with vertex/index usage roles.
 - An explicit, thread-confined GPU buffer owner that releases allocations once and rejects access after close.
-- Unit tests for draw routing, index formats and bounds, allocation validation, undersized allocations, and release lifecycle.
+- A deferred retirement queue that waits for a backend-provided GPU completion signal before destroying a buffer.
+- Unit tests for draw routing, index formats and bounds, allocation validation, release lifecycle, and deferred retirement.
 
 ## Not implemented yet
 - No Minecraft/Fabric entrypoint or mod metadata.
 - No Sodium integration or Sodium source code is included.
 - No VulkanMod implementation is connected yet.
-- No concrete Vulkan device, memory allocator, synchronization, descriptor, or pipeline implementation is present.
+- No concrete Vulkan device, memory allocator, synchronization primitive, descriptor, or pipeline implementation is present.
 - This module has not yet been built in a Minecraft client.
 
 ## Build
