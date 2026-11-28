@@ -1,14 +1,15 @@
 package dev.xyrin.vxs.api;
 
+import java.util.Objects;
+
 /**
- * Backend boundary for submitting the commands recorded by a command sink.
+ * Backend boundary for submitting one recorded command buffer.
  *
  * <p>A successful submission returns a completion signal for all work included
  * in that submission. The signal is used to defer destruction of resources
- * referenced by those commands. A Vulkan implementation may map it to a fence
- * or a timeline-semaphore value.</p>
+ * referenced by those commands.</p>
  */
 @FunctionalInterface
 public interface GpuCommandSubmitter {
-    GpuCompletion submit();
+    GpuCompletion submit(GpuCommandBufferRef commandBuffer);
 }
