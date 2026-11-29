@@ -73,17 +73,8 @@ def set_bot(bot):
         wire_panel(app, bot)
     except Exception as exc:
         print(f"[web_app] panel_wire failed: {exc}", flush=True)
-    try:
-        from xfa_agent.auth import register_auth
-        register_auth(app)
-        app.config["XFA_DISCORD_BOT"] = bot
-    except Exception as exc:
-        print(f"[web_app] XFA authentication registration failed: {exc}", flush=True)
-    try:
-        from xfa_agent.routes import register_xfa
-        register_xfa(app)
-    except Exception as exc:
-        print(f"[web_app] XFA registration failed: {exc}", flush=True)
+    # XFA is intentionally not registered in the Replit bot deployment.
+    # Its source remains in the repository for separate hosting.
 
 
 @app.route("/health")
