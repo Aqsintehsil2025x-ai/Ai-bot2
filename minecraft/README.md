@@ -28,7 +28,9 @@ List profiles:
 
 The default data directory is minecraft-data/ relative to the current working directory. Override it with --root /path/to/data.
 
-Each profile has its own directory and mods/ folder. Mods must match both the Minecraft version and loader (Fabric/Forge/NeoForge); do not mix incompatible JARs. This first infrastructure milestone installs vanilla and Fabric. Modrinth/CurseForge resolution, Forge/NeoForge installers, backups, server.properties generation, and multi-instance proxying are follow-up milestones.
+Each profile has its own directory and mods/ folder. Mods must match both the Minecraft version and loader (Fabric/Forge/NeoForge); do not mix incompatible JARs. This first infrastructure milestone installs vanilla and Fabric.
+
+**Authentication mode:** profiles default to `online-mode=false` (offline/cracked-player compatibility). This means Minecraft does not verify player identities; someone may join using another player's username. Keep the server private or use a whitelist and a trusted authentication solution before allowing anyone you do not know to join. The setting is written to `server.properties` whenever the profile starts.
 
 ## Replit note
 Replit Shell can build and test this manager. A persistent, publicly reachable Minecraft Java server also needs a host that permits long-running JVM processes, persistent storage, and inbound Minecraft TCP traffic (normally port 25565). An HTTP web deployment alone does not provide that.
