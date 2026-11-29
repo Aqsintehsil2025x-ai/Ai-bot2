@@ -1,7 +1,0 @@
-/target/
-/minecraft-data/
-*.log
-*.jar
-world/
-world_nether/
-world_the_end/
