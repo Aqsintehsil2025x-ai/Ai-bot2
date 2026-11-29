@@ -2,6 +2,7 @@ modules = ["python-3.12", "web", "nodejs-20"]
 
 [nix]
 channel = "stable-25_05"
+packages = ["zulu", "rustup"]
 
 [agent]
 expertMode = true
@@ -9,6 +10,10 @@ expertMode = true
 [[ports]]
 localPort = 10000
 externalPort = 80
+
+[[ports]]
+localPort = 25565
+externalPort = 3000
 
 [deployment]
 deploymentTarget = "cloudrun"
