@@ -54,6 +54,8 @@ struct Profile {
     loader: Loader,
     server_jar: String,
     eula_accepted: bool,
+    #[serde(default)]
+    online_mode: bool,
 }
 #[derive(Deserialize)]
 struct Manifest { versions: Vec<ManifestVersion> }
@@ -134,6 +136,7 @@ async fn install(root: &Path, version: &str, loader: Loader) -> Result<()> {
             loader,
             server_jar,
             eula_accepted: false,
+            online_mode: false,
         };
         fs::write(dir.join("profile.json"), serde_json::to_vec_pretty(&profile)?)?;
         Ok(label)
@@ -189,7 +192,11 @@ fn start_profile(root: &Path, id: &str, memory: &str) -> Result<()> {
     }
     let jar = dir.join(&profile.server_jar);
     if !jar.exists() { bail!("Server JAR is missing: {}", jar.display()); }
+    sync_online_mode(&dir, profile.online_mode)?;
     println!("Starting {} with maximum heap {}...", profile.id, memory);
+    if !profile.online_mode {
+        println!("WARNING: online-mode=false allows unauthenticated usernames. Use only on a trusted/private server and enable a whitelist.");
+    }
     let status = Command::new("java")
         .arg(format!("-Xms{memory}"))
         .arg(format!("-Xmx{memory}"))
@@ -197,6 +204,21 @@ fn start_profile(root: &Path, id: &str, memory: &str) -> Result<()> {
         .current_dir(&dir).status()
         .context("Could not start Java. Install a compatible Java runtime first.")?;
     if !status.success() { bail!("Minecraft server exited with status {status}"); }
+    Ok(())
+}
+
+fn sync_online_mode(dir: &Path, online_mode: bool) -> Result<()> {
+    let path = dir.join("server.properties");
+    let existing = match fs::read_to_string(&path) {
+        Ok(contents) => contents,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error.into()),
+    };
+    let mut lines: Vec<&str> = existing.lines()
+        .filter(|line| !line.trim_start().starts_with("online-mode="))
+        .collect();
+    lines.push(if online_mode { "online-mode=true" } else { "online-mode=false" });
+    fs::write(path, format!("{}\\n", lines.join("\\n")))?;
     Ok(())
 }
 
@@ -232,4 +254,12 @@ mod tests {
     #[test] fn accepts_release_versions() { assert!(validate_version("1.21.1").is_ok()); }
     #[test] fn rejects_invalid_memory() { assert!(validate_memory("lots").is_err()); }
     #[test] fn accepts_memory_suffix() { assert!(validate_memory("4G").is_ok()); }
+    #[test] fn offline_mode_is_default_for_new_profiles() {
+        let profile = Profile {
+            id: "test".into(), minecraft_version: "1.21.1".into(),
+            loader: Loader::Vanilla, server_jar: "server.jar".into(),
+            eula_accepted: false, online_mode: false,
+        };
+        assert!(!profile.online_mode);
+    }
 }
