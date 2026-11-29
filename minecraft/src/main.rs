@@ -2,13 +2,21 @@ use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
-use std::{fs, path::{Path, PathBuf}, process::Command};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 const MANIFEST_URL: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const FABRIC_META: &str = "https://meta.fabricmc.net";
 
 #[derive(Parser)]
-#[command(name = "mcctl", version, about = "Minecraft Java server profile manager")]
+#[command(
+    name = "mcctl",
+    version,
+    about = "Minecraft Java server profile manager"
+)]
 struct Cli {
     #[arg(long, global = true, default_value = "minecraft-data")]
     root: PathBuf,
@@ -39,11 +47,17 @@ enum Action {
 
 #[derive(Clone, Copy, ValueEnum, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Loader { Vanilla, Fabric }
+enum Loader {
+    Vanilla,
+    Fabric,
+}
 
 impl Loader {
     fn as_str(self) -> &'static str {
-        match self { Self::Vanilla => "vanilla", Self::Fabric => "fabric" }
+        match self {
+            Self::Vanilla => "vanilla",
+            Self::Fabric => "fabric",
+        }
     }
 }
 
@@ -58,21 +72,40 @@ struct Profile {
     online_mode: bool,
 }
 #[derive(Deserialize)]
-struct Manifest { versions: Vec<ManifestVersion> }
+struct Manifest {
+    versions: Vec<ManifestVersion>,
+}
 #[derive(Deserialize)]
-struct ManifestVersion { id: String, url: String }
+struct ManifestVersion {
+    id: String,
+    url: String,
+}
 #[derive(Deserialize)]
-struct VersionInfo { downloads: Downloads }
+struct VersionInfo {
+    downloads: Downloads,
+}
 #[derive(Deserialize)]
-struct Downloads { server: ServerDownload }
+struct Downloads {
+    server: ServerDownload,
+}
 #[derive(Deserialize)]
-struct ServerDownload { url: String, sha1: String }
+struct ServerDownload {
+    url: String,
+    sha1: String,
+}
 #[derive(Deserialize)]
-struct FabricLoaderEntry { loader: FabricLoaderVersion }
+struct FabricLoaderEntry {
+    loader: FabricLoaderVersion,
+}
 #[derive(Deserialize)]
-struct FabricLoaderVersion { version: String }
+struct FabricLoaderVersion {
+    version: String,
+}
 #[derive(Deserialize)]
-struct FabricInstallerEntry { version: String, stable: bool }
+struct FabricInstallerEntry {
+    version: String,
+    stable: bool,
+}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -91,19 +124,44 @@ async fn install(root: &Path, version: &str, loader: Loader) -> Result<()> {
     let id = format!("{}-{}", version, loader.as_str());
     let dir = root.join(&id);
     if dir.exists() {
-        bail!("Profile already exists at {}. Back it up or choose another root.", dir.display());
+        bail!(
+            "Profile already exists at {}. Back it up or choose another root.",
+            dir.display()
+        );
     }
     fs::create_dir_all(dir.join("mods"))?;
     let result: Result<String> = async {
-        let client = reqwest::Client::builder().user_agent("mcctl/0.1.0").build()?;
-        let manifest: Manifest = client.get(MANIFEST_URL).send().await?
-            .error_for_status()?.json().await?;
-        let entry = manifest.versions.iter().find(|v| v.id == version)
-            .with_context(|| format!("Minecraft version {version} was not found in Mojang's manifest"))?;
-        let info: VersionInfo = client.get(&entry.url).send().await?
-            .error_for_status()?.json().await?;
-        let vanilla_bytes = client.get(&info.downloads.server.url).send().await?
-            .error_for_status()?.bytes().await?;
+        let client = reqwest::Client::builder()
+            .user_agent("mcctl/0.1.0")
+            .build()?;
+        let manifest: Manifest = client
+            .get(MANIFEST_URL)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        let entry = manifest
+            .versions
+            .iter()
+            .find(|v| v.id == version)
+            .with_context(|| {
+                format!("Minecraft version {version} was not found in Mojang's manifest")
+            })?;
+        let info: VersionInfo = client
+            .get(&entry.url)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        let vanilla_bytes = client
+            .get(&info.downloads.server.url)
+            .send()
+            .await?
+            .error_for_status()?
+            .bytes()
+            .await?;
         let actual_sha1 = hex::encode(Sha1::digest(&vanilla_bytes));
         if !actual_sha1.eq_ignore_ascii_case(&info.downloads.server.sha1) {
             bail!("Mojang server JAR SHA-1 mismatch; refusing corrupted download");
@@ -115,18 +173,42 @@ async fn install(root: &Path, version: &str, loader: Loader) -> Result<()> {
             Loader::Fabric => {
                 let loaders: Vec<FabricLoaderEntry> = client
                     .get(format!("{FABRIC_META}/v2/versions/loader/{version}"))
-                    .send().await?.error_for_status()?.json().await?;
-                let fabric_loader = loaders.first().context("No Fabric loader release for this Minecraft version")?;
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .json()
+                    .await?;
+                let fabric_loader = loaders
+                    .first()
+                    .context("No Fabric loader release for this Minecraft version")?;
                 let installers: Vec<FabricInstallerEntry> = client
                     .get(format!("{FABRIC_META}/v2/versions/installer"))
-                    .send().await?.error_for_status()?.json().await?;
-                let installer = installers.iter().find(|i| i.stable)
-                    .or_else(|| installers.first()).context("No Fabric installer release available")?;
-                let url = format!("{FABRIC_META}/v2/versions/loader/{version}/{}/{}/server/jar",
-                    fabric_loader.loader.version, installer.version);
-                let bytes = client.get(url).send().await?.error_for_status()?.bytes().await?;
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .json()
+                    .await?;
+                let installer = installers
+                    .iter()
+                    .find(|i| i.stable)
+                    .or_else(|| installers.first())
+                    .context("No Fabric installer release available")?;
+                let url = format!(
+                    "{FABRIC_META}/v2/versions/loader/{version}/{}/{}/server/jar",
+                    fabric_loader.loader.version, installer.version
+                );
+                let bytes = client
+                    .get(url)
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .bytes()
+                    .await?;
                 fs::write(dir.join("fabric-server-launch.jar"), &bytes)?;
-                ("fabric-server-launch.jar".to_string(), format!("Fabric {}", fabric_loader.loader.version))
+                (
+                    "fabric-server-launch.jar".to_string(),
+                    format!("Fabric {}", fabric_loader.loader.version),
+                )
             }
         };
 
@@ -138,9 +220,13 @@ async fn install(root: &Path, version: &str, loader: Loader) -> Result<()> {
             eula_accepted: false,
             online_mode: false,
         };
-        fs::write(dir.join("profile.json"), serde_json::to_vec_pretty(&profile)?)?;
+        fs::write(
+            dir.join("profile.json"),
+            serde_json::to_vec_pretty(&profile)?,
+        )?;
         Ok(label)
-    }.await;
+    }
+    .await;
 
     match result {
         Ok(label) => {
@@ -157,25 +243,41 @@ async fn install(root: &Path, version: &str, loader: Loader) -> Result<()> {
 }
 
 fn list_profiles(root: &Path) -> Result<()> {
-    if !root.exists() { println!("No profiles installed yet."); return Ok(()); }
+    if !root.exists() {
+        println!("No profiles installed yet.");
+        return Ok(());
+    }
     let mut found = false;
     for entry in fs::read_dir(root)? {
         let path = entry?.path().join("profile.json");
-        if !path.is_file() { continue; }
+        if !path.is_file() {
+            continue;
+        }
         let profile: Profile = serde_json::from_slice(&fs::read(&path)?)?;
-        println!("{} | Minecraft {} | {} | EULA: {}",
-            profile.id, profile.minecraft_version, profile.loader.as_str(),
-            if profile.eula_accepted { "accepted" } else { "not accepted" });
+        println!(
+            "{} | Minecraft {} | {} | EULA: {}",
+            profile.id,
+            profile.minecraft_version,
+            profile.loader.as_str(),
+            if profile.eula_accepted {
+                "accepted"
+            } else {
+                "not accepted"
+            }
+        );
         found = true;
     }
-    if !found { println!("No profiles installed yet."); }
+    if !found {
+        println!("No profiles installed yet.");
+    }
     Ok(())
 }
 
 fn accept_eula(root: &Path, id: &str) -> Result<()> {
     let dir = profile_dir(root, id)?;
     let path = dir.join("profile.json");
-    let mut profile: Profile = serde_json::from_slice(&fs::read(&path).context("Profile not found")?)?;
+    let mut profile: Profile =
+        serde_json::from_slice(&fs::read(&path).context("Profile not found")?)?;
     profile.eula_accepted = true;
     fs::write(&path, serde_json::to_vec_pretty(&profile)?)?;
     fs::write(dir.join("eula.txt"), "eula=true\n")?;
@@ -191,7 +293,9 @@ fn start_profile(root: &Path, id: &str, memory: &str) -> Result<()> {
         bail!("EULA not accepted. Read https://www.minecraft.net/eula, then run mcctl accept-eula {id} if you agree.");
     }
     let jar = dir.join(&profile.server_jar);
-    if !jar.exists() { bail!("Server JAR is missing: {}", jar.display()); }
+    if !jar.exists() {
+        bail!("Server JAR is missing: {}", jar.display());
+    }
     sync_online_mode(&dir, profile.online_mode)?;
     println!("Starting {} with maximum heap {}...", profile.id, memory);
     if !profile.online_mode {
@@ -200,10 +304,15 @@ fn start_profile(root: &Path, id: &str, memory: &str) -> Result<()> {
     let status = Command::new("java")
         .arg(format!("-Xms{memory}"))
         .arg(format!("-Xmx{memory}"))
-        .arg("-jar").arg(jar).arg("nogui")
-        .current_dir(&dir).status()
+        .arg("-jar")
+        .arg(&profile.server_jar)
+        .arg("nogui")
+        .current_dir(&dir)
+        .status()
         .context("Could not start Java. Install a compatible Java runtime first.")?;
-    if !status.success() { bail!("Minecraft server exited with status {status}"); }
+    if !status.success() {
+        bail!("Minecraft server exited with status {status}");
+    }
     Ok(())
 }
 
@@ -214,10 +323,15 @@ fn sync_online_mode(dir: &Path, online_mode: bool) -> Result<()> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(error) => return Err(error.into()),
     };
-    let mut lines: Vec<&str> = existing.lines()
+    let mut lines: Vec<&str> = existing
+        .lines()
         .filter(|line| !line.trim_start().starts_with("online-mode="))
         .collect();
-    lines.push(if online_mode { "online-mode=true" } else { "online-mode=false" });
+    lines.push(if online_mode {
+        "online-mode=true"
+    } else {
+        "online-mode=false"
+    });
     fs::write(path, format!("{}\n", lines.join("\n")))?;
     Ok(())
 }
@@ -227,38 +341,66 @@ fn profile_dir(root: &Path, id: &str) -> Result<PathBuf> {
         bail!("Invalid profile id");
     }
     let dir = root.join(id);
-    if !dir.join("profile.json").is_file() { bail!("Profile '{id}' does not exist"); }
+    if !dir.join("profile.json").is_file() {
+        bail!("Profile '{id}' does not exist");
+    }
     Ok(dir)
 }
 
 fn validate_version(version: &str) -> Result<()> {
-    if version.is_empty() || !version.chars().all(|c| c.is_ascii_digit() || c == '.' || c == '-') {
+    if version.is_empty()
+        || !version
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == '-')
+    {
         bail!("Invalid Minecraft version format");
     }
     Ok(())
 }
 
 fn validate_memory(memory: &str) -> Result<()> {
-    let (value, limit) = if let Some(v) = memory.strip_suffix('G') { (v, 64) }
-        else if let Some(v) = memory.strip_suffix('M') { (v, 65536) }
-        else { bail!("Memory must use a value such as 2G or 2048M"); };
+    let (value, limit) = if let Some(v) = memory.strip_suffix('G') {
+        (v, 64)
+    } else if let Some(v) = memory.strip_suffix('M') {
+        (v, 65536)
+    } else {
+        bail!("Memory must use a value such as 2G or 2048M");
+    };
     let amount: u32 = value.parse().context("Invalid memory amount")?;
-    if amount == 0 || amount > limit { bail!("Memory value is outside the supported range"); }
+    if amount == 0 || amount > limit {
+        bail!("Memory value is outside the supported range");
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn rejects_path_like_versions() { assert!(validate_version("../latest").is_err()); }
-    #[test] fn accepts_release_versions() { assert!(validate_version("1.21.1").is_ok()); }
-    #[test] fn rejects_invalid_memory() { assert!(validate_memory("lots").is_err()); }
-    #[test] fn accepts_memory_suffix() { assert!(validate_memory("4G").is_ok()); }
-    #[test] fn offline_mode_is_default_for_new_profiles() {
+    #[test]
+    fn rejects_path_like_versions() {
+        assert!(validate_version("../latest").is_err());
+    }
+    #[test]
+    fn accepts_release_versions() {
+        assert!(validate_version("1.21.1").is_ok());
+    }
+    #[test]
+    fn rejects_invalid_memory() {
+        assert!(validate_memory("lots").is_err());
+    }
+    #[test]
+    fn accepts_memory_suffix() {
+        assert!(validate_memory("4G").is_ok());
+    }
+    #[test]
+    fn offline_mode_is_default_for_new_profiles() {
         let profile = Profile {
-            id: "test".into(), minecraft_version: "1.21.1".into(),
-            loader: Loader::Vanilla, server_jar: "server.jar".into(),
-            eula_accepted: false, online_mode: false,
+            id: "test".into(),
+            minecraft_version: "1.21.1".into(),
+            loader: Loader::Vanilla,
+            server_jar: "server.jar".into(),
+            eula_accepted: false,
+            online_mode: false,
         };
         assert!(!profile.online_mode);
     }
