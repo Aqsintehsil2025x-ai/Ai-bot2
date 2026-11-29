@@ -22,3 +22,10 @@ economy_data.json.bak
 
 # Frontend
 dashboard/node_modules/
+
+
+# Minecraft runtime data (worlds, downloaded server JARs, and mods)
+minecraft-data/
+world/
+world_nether/
+world_the_end/
