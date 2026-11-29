@@ -218,7 +218,7 @@ fn sync_online_mode(dir: &Path, online_mode: bool) -> Result<()> {
         .filter(|line| !line.trim_start().starts_with("online-mode="))
         .collect();
     lines.push(if online_mode { "online-mode=true" } else { "online-mode=false" });
-    fs::write(path, format!("{}\\n", lines.join("\\n")))?;
+    fs::write(path, format!("{}\n", lines.join("\n")))?;
     Ok(())
 }
 
