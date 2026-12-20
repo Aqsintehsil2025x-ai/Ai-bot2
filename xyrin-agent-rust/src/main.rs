@@ -482,11 +482,19 @@ async fn web_search(state: &AppState, query: &str) -> Result<String, String> {
     ).map_err(|e| e.to_string())?;
     let response = state.http.get(url)
         .header("User-Agent", "Mozilla/5.0 (compatible; XyrinAgent/1.0)")
+        .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.5")
         .send().await.map_err(|e| e.to_string())?;
     if !response.status().is_success() {
         return Err(format!("DuckDuckGo returned HTTP {}", response.status()));
     }
-    let html = response.text().await.map_err(|e| e.to_string())?;
+    if response.content_length().is_some_and(|length| length > 2 * 1024 * 1024) {
+        return Err("DuckDuckGo response exceeded the 2 MiB safety limit".to_string());
+    }
+    let body = response.bytes().await.map_err(|e| e.to_string())?;
+    if body.len() > 2 * 1024 * 1024 {
+        return Err("DuckDuckGo response exceeded the 2 MiB safety limit".to_string());
+    }
+    let html = String::from_utf8_lossy(&body);
     let document = scraper::Html::parse_document(&html);
     let result_selector = scraper::Selector::parse(".result").map_err(|e| e.to_string())?;
     let title_selector = scraper::Selector::parse(".result__a").map_err(|e| e.to_string())?;
@@ -578,4 +586,31 @@ async fn ask_nvidia(state: &AppState, prompt: &str) -> Result<String, String> {
 
 fn api_error(status: StatusCode, message: &str) -> Response {
     (status, Json(json!({ "ok": false, "error": message }))).into_response()
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_intent_detects_turkish_and_azerbaijani_requests() {
+        assert!(needs_web_search("Bunu internetten araştırır mısın?"));
+        assert!(needs_web_search("internetdə ara, son gelişmeleri bul"));
+        assert!(needs_web_search("Search the web for current news"));
+        assert!(!needs_web_search("Rust'ta ownership nedir?"));
+    }
+
+    #[test]
+    fn search_text_is_cleaned_and_bounded() {
+        assert_eq!(clean_search_text("  Başlık\n\törneği  ", 100), "Başlık örneği");
+        assert_eq!(clean_search_text("abcdef", 3), "abc");
+    }
+
+    #[test]
+    fn provider_names_are_normalized() {
+        assert_eq!(Provider::from_str(" GEMINI "), Some(Provider::Gemini));
+        assert_eq!(Provider::from_str("NIM"), Some(Provider::Nvidia));
+        assert_eq!(Provider::from_str("unknown"), None);
+    }
 }
