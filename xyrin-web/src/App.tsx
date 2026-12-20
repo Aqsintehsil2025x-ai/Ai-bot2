@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, Check, ChevronRight, CircleDot, Command, Cpu, Database, Fingerprint, Globe2, LockKeyhole, Menu, Network, Radar, Search, ShieldCheck, Sparkles, X, Workflow, ScanSearch, Layers, FileSearch, Gauge, KeyRound, Send, Trash2, Copy, Sparkle, RotateCcw, Zap } from "lucide-react";
 
 const core = "https://xyrin-agent-core-5wk7.onrender.com/healthz";
@@ -41,7 +41,6 @@ function AIChat(){
  }
  function clearChat(){if(busy)return;setMessages([{role:"assistant",content:"Yeni bir sohbet başlattık. Xyrin Agent hazır — neyi keşfediyoruz?"}]);setPrompt("");}
  async function copyMessage(content:string,index:number){try{await navigator.clipboard.writeText(content);setCopied(index);window.setTimeout(()=>setCopied(v=>v===index?null:v),1600);}catch{setCopied(null);}}
- const lastUser=[...messages].reverse().find(m=>m.role==="user")?.content;
  return <div className="chat-experience">
   <div className="chat-ambient"><i/><i/><i/><span className="ambient-grid"/></div>
   <div className="chat-shell">
