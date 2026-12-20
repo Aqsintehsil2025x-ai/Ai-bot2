@@ -9,7 +9,7 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serenity::{async_trait, all::{ActivityData, OnlineStatus}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
-use std::{env, net::SocketAddr, sync::Arc, time::Duration};
+use std::{env, net::SocketAddr, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{RwLock, Semaphore}};
 use tracing::{error, info, warn};
@@ -54,6 +54,7 @@ struct AppState {
     selected_provider: Arc<RwLock<Provider>>,
     http: Client,
     ai_slots: Arc<Semaphore>,
+    discord_gateway_connected: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -159,6 +160,8 @@ struct HealthResponse {
     nvidia_configured: bool,
     selected_provider: String,
     api_auth_configured: bool,
+    discord_configured: bool,
+    discord_gateway_connected: bool,
 }
 
 
@@ -171,6 +174,7 @@ struct DiscordHandler {
 impl EventHandler for DiscordHandler {
     async fn ready(&self, ctx: Context, ready: Ready) {
         *self.bot_id.write().await = Some(ready.user.id);
+        self.state.discord_gateway_connected.store(true, Ordering::Relaxed);
         ctx.set_presence(
             Some(ActivityData::playing("Derin Araştırma • Keskin Analiz")),
             OnlineStatus::Online,
@@ -254,6 +258,7 @@ async fn main() {
             .build()
             .expect("HTTP client initialization failed"),
         ai_slots: Arc::new(Semaphore::new(3)),
+        discord_gateway_connected: Arc::new(AtomicBool::new(false)),
     };
 
     if let Some(discord_token) = nonempty_env("DISCORD_BOT_TOKEN") {
@@ -262,6 +267,7 @@ async fn main() {
             let intents = GatewayIntents::GUILD_MESSAGES
                 | GatewayIntents::DIRECT_MESSAGES
                 | GatewayIntents::MESSAGE_CONTENT;
+            let gateway_status = gateway_state.discord_gateway_connected.clone();
             let handler = DiscordHandler {
                 state: gateway_state,
                 bot_id: Arc::new(RwLock::new(None)),
@@ -271,6 +277,7 @@ async fn main() {
                     if let Err(err) = client.start().await {
                         error!(error = %err, "Discord Gateway disconnected");
                     }
+                    gateway_status.store(false, Ordering::Relaxed);
                 }
                 Err(err) => error!(error = %err, "Discord Gateway client initialization failed"),
             }
@@ -327,6 +334,8 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
         nvidia_configured: state.nvidia_api_key.is_some(),
         selected_provider: selected.as_str().to_string(),
         api_auth_configured: state.api_token.is_some(),
+        discord_configured: nonempty_env("DISCORD_BOT_TOKEN").is_some(),
+        discord_gateway_connected: state.discord_gateway_connected.load(Ordering::Relaxed),
     })
 }
 
@@ -337,10 +346,8 @@ async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(reques
 
     let command = request.command.trim().to_ascii_lowercase();
     let user_id = request.user_id.trim();
-    let Some(discord_user_id) = parse_discord_user_id(user_id) else {
-        return api_error(StatusCode::BAD_REQUEST, "Geçerli bir Discord kullanıcı kimliği gerekli.");
-    };
-    let is_emperor = discord_user_id == EMPEROR_DISCORD_ID;
+    let discord_user_id = if command == "public_ask" { None } else { parse_discord_user_id(user_id) };
+    let is_emperor = discord_user_id == Some(EMPEROR_DISCORD_ID);
 
     let (content, provider, model) = match command.as_str() {
         "ping" => ("Xyrin Agent Core bağlantısı aktivdir.".to_string(), "none".to_string(), "xyrin-agent-rust/0.2.0".to_string()),
@@ -352,6 +359,7 @@ async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(reques
         }
         "help" => ("Komandalar: ping, agent, help, model, ask. Model seçimi: model gemini və ya model nvidia. Ask seçilmiş provayderdən istifadə edir.".to_string(), "none".to_string(), "xyrin-agent-rust/0.2.0".to_string()),
         "model" => {
+            if discord_user_id.is_none() { return api_error(StatusCode::BAD_REQUEST, "Geçerli bir Discord kullanıcı kimliği gerekli."); }
             if !is_emperor { return api_error(StatusCode::FORBIDDEN, "Model sağlayıcısını yalnızca İmparator değiştirebilir."); }
             let requested = request.prompt.trim();
             if requested.is_empty() || requested.eq_ignore_ascii_case("status") {
@@ -367,7 +375,8 @@ async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(reques
                 return api_error(StatusCode::BAD_REQUEST, "Seçim: gemini və ya nvidia");
             }
         }
-        "ask" => {
+        "ask" | "public_ask" => {
+            if command == "ask" && discord_user_id.is_none() { return api_error(StatusCode::BAD_REQUEST, "Geçerli bir Discord kullanıcı kimliği gerekli."); }
             let prompt = request.prompt.trim();
             if prompt.is_empty() {
                 return api_error(StatusCode::BAD_REQUEST, "Prompt boş ola bilməz");
