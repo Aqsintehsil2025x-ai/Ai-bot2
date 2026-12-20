@@ -224,7 +224,6 @@ impl EventHandler for DiscordHandler {
             }
         };
 
-        prompt.clear();
         let reply: String = answer.chars().take(1900).collect();
         if let Err(err) = msg.channel_id.say(&ctx.http, reply).await {
             warn!(error = %err, "Failed to send Discord mention reply");
