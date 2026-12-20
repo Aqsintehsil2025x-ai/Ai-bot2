@@ -353,3 +353,22 @@
 @keyframes pulsar-button{0%,100%{box-shadow:0 0 8px #a78bfa22}50%{box-shadow:0 0 24px #a78bfa66}}
 @media(max-width:650px){.universe-hud{align-items:flex-start;flex-direction:column}.universe-actions{width:100%}.universe-action{flex:1;font-size:7px;padding:8px 6px}.universe-brand{font-size:8px}.universe-brand small{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.universe-live-dot,.universe-action.active{animation:none!important}}
+
+
+/* Mission Center: remove the browser's bright native textarea frame */
+.mission-composer-box textarea,
+.mission-composer-box textarea:hover,
+.mission-composer-box textarea:active,
+.mission-composer-box textarea:focus,
+.mission-composer-box textarea:focus-visible{
+  display:block;
+  width:100%;
+  border:0!important;
+  outline:0!important;
+  box-shadow:none!important;
+  background:transparent!important;
+  appearance:none;
+  -webkit-appearance:none;
+  resize:none;
+}
+.mission-composer-box textarea:focus-visible{outline:none!important}
