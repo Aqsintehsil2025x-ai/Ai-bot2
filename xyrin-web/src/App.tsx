@@ -43,7 +43,10 @@ function MissionCenter(){
   {id:"providers",number:"03",title:"Model Orkestrasyonu",category:"MULTI-MODEL",icon:BrainCircuit,summary:"AI sağlayıcıları ve yedek akışları planla.",starter:"Gemini ve NVIDIA modelleri arasında kontrollü bir orkestrasyon tasarla."},
   {id:"security",number:"04",title:"Güvenlik İncelemesi",category:"SECURITY",icon:ShieldCheck,summary:"Kimlik, erişim ve güven sınırlarını gözden geçir.",starter:"Bir web uygulamasının güvenlik mimarisini incelememe yardım et."}
  ];
- const [selected,setSelected]=useState(0);\n const [pulsar,setPulsar]=useState(false);\n const [fullscreen,setFullscreen]=useState(false);\n const workspaceRef=useRef<HTMLElement|null>(null);
+ const [selected,setSelected]=useState(0);
+ const [pulsar,setPulsar]=useState(false);
+ const [fullscreen,setFullscreen]=useState(false);
+ const workspaceRef=useRef<HTMLElement|null>(null);
  const [prompt,setPrompt]=useState("");
  const [busy,setBusy]=useState(false);
  const [messages,setMessages]=useState<Array<{role:"user"|"assistant";content:string;meta?:string;error?:boolean}>>([{role:"assistant",content:"Xyrin Mission Center hazır. Soldan bir görev seç veya doğrudan mesajını yaz. Seçtiğin görev, konuşmanın bağlamına eklenir."}]);
@@ -51,7 +54,9 @@ function MissionCenter(){
  const bottomRef=useRef<HTMLDivElement|null>(null);
  const inputRef=useRef<HTMLTextAreaElement|null>(null);
  const active=missions[selected];
- useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth",block:"end"});},[messages,busy]);\n useEffect(()=>{const sync=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync);},[]);\n async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await workspaceRef.current?.requestFullscreen();}catch{setFullscreen(false);}}
+ useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth",block:"end"});},[messages,busy]);
+ useEffect(()=>{const sync=()=>setFullscreen(Boolean(document.fullscreenElement));document.addEventListener("fullscreenchange",sync);return()=>document.removeEventListener("fullscreenchange",sync);},[]);
+ async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await workspaceRef.current?.requestFullscreen();}catch{setFullscreen(false);}}
  async function send(e?:FormEvent,override?:string){
   e?.preventDefault();const value=(override??prompt).trim();if(!value||busy||value.length>2000)return;
   setPrompt("");setMessages(prev=>[...prev,{role:"user",content:value}]);setBusy(true);
