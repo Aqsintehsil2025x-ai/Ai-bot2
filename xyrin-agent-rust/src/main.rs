@@ -438,10 +438,12 @@ async fn ask_with_fallback(state: &AppState, prompt: &str) -> Result<(String, Pr
 fn needs_web_search(prompt: &str) -> bool {
     let p = prompt.to_lowercase();
     [
-        "internette ara", "internetten ara", "web'de ara", "webde ara", "araştır",
+        "internette ara", "internetten ara", "internetden ara", "internetdən ara",
+        "web'de ara", "webde ara", "web axtar", "axtarış et", "axtar", "araştır",
         "araştırma yap", "kaynak bul", "kaynakları bul", "güncel", "bugün",
-        "son dakika", "en son", "şu an", "şimdi", "search the web", "search online",
-        "look up", "latest", "current news", "on the internet", "web search",
+        "son dakika", "en son", "şu an", "şimdi", "tarayıcıdan", "brauzer",
+        "browser", "search the web", "search online", "look up", "latest",
+        "current news", "on the internet", "web search",
     ].iter().any(|term| p.contains(term))
 }
 
