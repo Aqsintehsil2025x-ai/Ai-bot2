@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { ArrowDown, ArrowRight, ArrowUpRight, AudioWaveform, BookOpen, BrainCircuit, Check, ChevronRight, CircleDot, Command, Cpu, Database, Fingerprint, Globe2, LockKeyhole, Menu, Network, Radar, Search, ShieldCheck, Sparkles, TerminalSquare, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, Check, ChevronRight, CircleDot, Command, Cpu, Database, Fingerprint, Globe2, LockKeyhole, Menu, Network, Radar, Search, ShieldCheck, Sparkles, X } from "lucide-react";
 
 const core = "https://xyrin-agent-core-5wk7.onrender.com/healthz";
 function Nav(){const [open,setOpen]=useState(false);return <header className="nav"><Link to="/" className="brand"><span className="brand-mark">X</span><span>XYRIN<span className="muted"> / EMPIRE</span></span></Link><button className="mobile-menu" onClick={()=>setOpen(!open)} aria-label="Menüyü aç/kapat">{open?<X/>:<Menu/>}</button><nav className={open?"nav-links open":"nav-links"}><a href="/#capabilities" onClick={()=>setOpen(false)}>Yetenekler</a><a href="/#architecture" onClick={()=>setOpen(false)}>Mimari</a><a href="/#security" onClick={()=>setOpen(false)}>Güvenlik</a><Link to="/dashboard" className="nav-login" onClick={()=>setOpen(false)}>Kontrol Merkezi <ArrowUpRight size={15}/></Link></nav></header>}
