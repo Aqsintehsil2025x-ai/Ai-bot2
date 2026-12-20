@@ -372,3 +372,66 @@
   resize:none;
 }
 .mission-composer-box textarea:focus-visible{outline:none!important}
+
+
+/* UNIVERSE COMMAND CENTER — global controls */
+.universe-global-tools{position:fixed;z-index:30;top:86px;right:clamp(12px,3vw,46px);display:flex;align-items:center;gap:8px}
+.universe-global-tools>button,.universe-theme-switch{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #8e70b34d;border-radius:9px;background:#100d19e8;color:#d9c9f5;backdrop-filter:blur(16px);font:8px "DM Mono";letter-spacing:.08em;cursor:pointer;box-shadow:0 8px 30px #0004}
+.universe-global-tools kbd,.command-search kbd{padding:3px 5px;border:1px solid #695583;border-radius:4px;color:#a99abf;font:8px "DM Mono"}
+.universe-theme-switch{gap:3px;padding:4px}
+.universe-theme-switch button{padding:5px 6px;border:0;border-radius:5px;background:transparent;color:#81758f;font:7px "DM Mono";cursor:pointer}
+.universe-theme-switch button.selected{background:#9c78d42b;color:#eadfff;box-shadow:inset 0 0 0 1px #ad8ce055}
+.command-overlay{position:fixed;z-index:1000;inset:0;display:grid;place-items:start center;padding:17vh 16px 30px;background:#05040bd9;backdrop-filter:blur(12px);animation:command-fade .18s ease-out}
+.command-dialog{width:min(560px,100%);overflow:hidden;border:1px solid #8d6bbd88;border-radius:16px;background:linear-gradient(145deg,#1a1425,#0d0b13);box-shadow:0 30px 120px #000b,0 0 60px #8b5cf622;animation:command-pop .22s ease-out}
+.command-search{display:flex;align-items:center;gap:12px;padding:17px 19px;border-bottom:1px solid #ffffff14;color:#c5a7f7}
+.command-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#f2eaff;font:13px Manrope}
+.command-search input::placeholder{color:#7e748d}
+.command-results{padding:8px;max-height:330px;overflow:auto}
+.command-results>button{display:flex;align-items:center;gap:13px;width:100%;padding:12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#bda9dc;text-align:left;cursor:pointer}
+.command-results>button:hover{border-color:#9671c955;background:#a78bfa12}
+.command-results>button span{display:grid;gap:4px;flex:1}
+.command-results>button b{color:#eee5fb;font-size:11px}
+.command-results>button small{color:#8d829e;font-size:9px}
+.command-results>p{padding:18px;color:#968aa5;text-align:center;font-size:11px}
+.command-dialog footer{display:flex;justify-content:space-between;padding:11px 17px;border-top:1px solid #ffffff12;color:#847694;font:8px "DM Mono";letter-spacing:.1em}
+.universe-telemetry{position:relative;z-index:1;max-width:1320px;margin:-3px auto 19px;padding:12px 15px;border:1px solid #8b6ab333;border-radius:12px;background:linear-gradient(100deg,#100d1bdf,#181224bd);backdrop-filter:blur(15px);box-shadow:0 10px 38px #0003}
+.telemetry-title{display:flex;align-items:center;gap:8px;color:#bca3e8;font:8px "DM Mono";letter-spacing:.13em}
+.telemetry-title small{margin-left:auto;color:#766a87;font-size:7px}
+.telemetry-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.telemetry-metrics>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid #ffffff0d;border-radius:7px;background:#ffffff04}
+.telemetry-metrics span{color:#827790;font:7px "DM Mono";letter-spacing:.1em}
+.telemetry-metrics b{display:flex;align-items:center;gap:6px;color:#d9cdea;font:8px "DM Mono"}
+.telemetry-metrics b i{width:6px;height:6px;border-radius:50%;background:#a78bfa;box-shadow:0 0 9px currentColor}
+.telemetry-metrics b i.green{background:#78d9a7;color:#78d9a7}
+.telemetry-metrics b i.red{background:#df7888;color:#df7888}
+.mission-chat-context{flex-wrap:wrap}
+.flow-toggle{display:flex;align-items:center;gap:5px;margin-left:auto;padding:5px 8px;border:1px solid #695481;border-radius:6px;background:#a78bfa0a;color:#cbb5ef;font:7px "DM Mono";cursor:pointer}
+.local-memory-toggle{display:flex;align-items:center;gap:5px;color:#9b8baa;font:7px "DM Mono";cursor:pointer;white-space:nowrap}
+.local-memory-toggle input{accent-color:#a78bfa;width:12px;height:12px;margin:0}
+.mission-flow{padding:11px 22px;border-bottom:1px solid #ffffff0d;background:linear-gradient(90deg,#a78bfa0c,transparent)}
+.mission-flow-head{display:flex;justify-content:space-between;color:#aa91d2;font:7px "DM Mono";letter-spacing:.14em}
+.mission-flow-head small{color:#80728e}
+.mission-flow-steps{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.mission-flow-steps span{display:flex;align-items:center;gap:6px;color:#71677f;font:7px "DM Mono"}
+.mission-flow-steps span i{width:6px;height:6px;border-radius:50%;background:#554761}
+.mission-flow-steps span.done{color:#c9b6e6}
+.mission-flow-steps span.done i{background:#8fd6b0;box-shadow:0 0 8px #8fd6b0}
+.mission-flow-steps span.active{color:#e1d1ff}
+.mission-flow-steps span.active i{background:#c5a5ff;box-shadow:0 0 12px #b99aff;animation:universe-dot 1s infinite}
+.mission-flow-steps>b{color:#51445e;font-weight:400;font-size:9px}
+.mission-chat-disclaimer{padding-top:3px}
+@keyframes command-fade{from{opacity:0}to{opacity:1}}
+@keyframes command-pop{from{opacity:0;transform:translateY(-9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* Theme presets: same semantic UI, different cosmic palettes */
+:root[data-universe-theme="nebula"]{--violet:#c084fc;--gold:#c4a1ff;--green:#7bd6ae}
+:root[data-universe-theme="nebula"] .mission-workspace{background:radial-gradient(ellipse at 78% 24%,#47256b 0%,#171020 44%,#08070e 100%)}
+:root[data-universe-theme="eclipse"]{--violet:#8b9cff;--gold:#9daaff;--green:#7bd6ae}
+:root[data-universe-theme="eclipse"] .mission-workspace{background:radial-gradient(ellipse at 78% 24%,#1e2a54 0%,#10111d 44%,#07080d 100%)}
+:root[data-universe-theme="supernova"]{--violet:#e879b5;--gold:#f0a2d0;--green:#83dfba}
+:root[data-universe-theme="supernova"] .mission-workspace{background:radial-gradient(ellipse at 78% 24%,#54213f 0%,#1a0d19 44%,#09070d 100%)}
+:root[data-universe-theme="nebula"] .universe-action,:root[data-universe-theme="eclipse"] .universe-action,:root[data-universe-theme="supernova"] .universe-action{border-color:color-mix(in srgb,var(--violet) 40%,transparent)}
+:root[data-universe-theme="nebula"] .mission-rail-item.active,:root[data-universe-theme="eclipse"] .mission-rail-item.active,:root[data-universe-theme="supernova"] .mission-rail-item.active{border-color:var(--violet)}
+@media(max-width:760px){.universe-global-tools{top:74px;right:10px;gap:5px}.universe-global-tools>button{padding:6px 8px}.universe-theme-switch button{font-size:6px;padding:5px 4px}.universe-telemetry{margin-top:8px}.telemetry-metrics{grid-template-columns:1fr}.telemetry-metrics>div{padding:8px 10px}.mission-chat-context{gap:7px}.flow-toggle{margin-left:0}}
+@media(max-width:480px){.universe-global-tools{position:relative;top:auto;right:auto;justify-content:flex-end;padding:8px 12px;background:#0d0a14}.universe-telemetry{margin:8px auto 15px}.telemetry-title small{font-size:6px}.mission-flow-steps{gap:6px}.mission-flow-steps span{font-size:6px}}
+@media(prefers-reduced-motion:reduce){.command-overlay,.command-dialog{animation:none!important}}
