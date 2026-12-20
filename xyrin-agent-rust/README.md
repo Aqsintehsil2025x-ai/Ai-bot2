@@ -1,29 +1,34 @@
 # Xyrin Agent — Rust Core
 
-A small authenticated HTTP core for the Xyrin Agent Discord gateway.
+Authenticated Rust/Axum API core for Xyrin Agent. AI providers: Google Gemini and NVIDIA NIM.
 
-## Current milestone
+## Features
 
-- Rust + Axum HTTP API.
-- `GET /healthz` health status.
-- `POST /v1/dispatch` protected by a bearer token.
-- `ping`, `agent`, `help`, and Gemini-backed `ask` commands.
+- `GET /healthz` reports provider-key presence and active provider (never returns key values).
+- `POST /v1/dispatch` is protected by a bearer token.
+- Commands: `ping`, `agent`, `help`, `model`, and `ask`.
+- `model` with prompt `gemini` or `nvidia` changes the active provider.
+- `model` with prompt `status` (or empty prompt) reports the current selection.
+- `ask` uses the selected provider.
 - Request-size and prompt-size limits, bounded AI concurrency, and graceful shutdown.
-- No arbitrary shell execution, host-file access, or autonomous deployment.
+- No shell execution, host-file access, file mutation, or autonomous deployment.
 
-The existing Python Xyrin bot and XFA modules remain untouched. This Rust service lives in its own directory and branch.
+The provider selection is in-memory and global to this service instance; it resets to `AI_PROVIDER` after a restart or deploy. Provider selection is not per Discord user.
 
 ## Local run
 
 ```bash
 cd xyrin-agent-rust
 export XYRIN_API_TOKEN='generate-a-long-random-token-locally'
-export GEMINI_API_KEY='your-key'
+export GEMINI_API_KEY='your-gemini-key'
+export NVIDIA_API_KEY='your-nvidia-nim-key'
 export GEMINI_MODEL='gemini-2.5-flash'
+export NVIDIA_MODEL='meta/llama-3.3-70b-instruct'
+export AI_PROVIDER='gemini'
 cargo run
 ```
 
-The API listens on `0.0.0.0:10000` by default (Render supplies `PORT`).
+The NVIDIA endpoint defaults to `https://integrate.api.nvidia.com/v1/chat/completions`. Override it with `NVIDIA_BASE_URL` only when using a compatible NVIDIA NIM endpoint.
 
 ## API
 
@@ -33,30 +38,47 @@ Health check:
 GET /healthz
 ```
 
-Dispatch:
+Dispatch requests require:
 
 ```http
-POST /v1/dispatch
 Authorization: Bearer <XYRIN_API_TOKEN>
 Content-Type: application/json
-
-{"command":"ping","user_id":"discord-user-id"}
 ```
 
-AI request:
+Choose a provider:
 
 ```json
-{"command":"ask","prompt":"Explain how Rust async works","user_id":"discord-user-id"}
+{"command":"model","prompt":"nvidia"}
 ```
 
-## Render
+Or choose Gemini:
 
-The repository-root `render.yaml` defines a Frankfurt web service on the Free plan for initial validation. Free services can spin down when idle, so this is a test deployment rather than a guaranteed always-on production endpoint. A paid always-on plan requires an explicit billing decision.
+```json
+{"command":"model","prompt":"gemini"}
+```
 
-Set these values in Render's Environment page; never commit them:
+Check current selection:
 
-- `XYRIN_API_TOKEN` — shared secret between Cloudflare Worker and this API.
-- `GEMINI_API_KEY` — Google AI API key.
-- `GEMINI_MODEL` — optional model override.
+```json
+{"command":"model","prompt":"status"}
+```
 
-Cloudflare Worker should forward only verified Discord interactions to `POST /v1/dispatch`, using the shared bearer secret. Do not put either secret in Discord command text or source control.
+Ask the selected model:
+
+```json
+{"command":"ask","prompt":"Explain Rust async"}
+```
+
+## Render environment
+
+Configure these in the Render service Environment page. Never commit API keys:
+
+- `XYRIN_API_TOKEN` — shared service bearer token.
+- `GEMINI_API_KEY` — Google AI Studio API key.
+- `GEMINI_MODEL` — defaults to `gemini-2.5-flash`.
+- `NVIDIA_API_KEY` — NVIDIA API Catalog / NIM key.
+- `NVIDIA_MODEL` — defaults to `meta/llama-3.3-70b-instruct`.
+- `NVIDIA_BASE_URL` — defaults to NVIDIA's OpenAI-compatible chat completions endpoint.
+- `AI_PROVIDER` — initial provider after service restart; `gemini` by default.
+
+The root `render.yaml` declares the variables and non-secret defaults. The Free service may spin down while idle. No paid plan is enabled by this configuration.
