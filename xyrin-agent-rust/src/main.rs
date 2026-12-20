@@ -332,9 +332,9 @@ async fn root() -> &'static str {
     "Xyrin Agent Rust Core"
 }
 
-async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
+async fn health(State(state): State<AppState>) -> Response {
     let selected = *state.selected_provider.read().await;
-    Json(HealthResponse {
+    let mut response = Json(HealthResponse {
         status: "online",
         service: "xyrin-agent-rust",
         gemini_configured: state.gemini_api_key.is_some(),
@@ -343,7 +343,11 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
         api_auth_configured: state.api_token.is_some(),
         discord_configured: nonempty_env("DISCORD_BOT_TOKEN").is_some(),
         discord_gateway_connected: state.discord_gateway_connected.load(Ordering::Relaxed),
-    })
+    }).into_response();
+    response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
+    response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
+    response.headers_mut().insert("vary", "Origin".parse().unwrap());
+    response
 }
 
 async fn public_chat_options(headers: HeaderMap) -> Response {
@@ -671,7 +675,11 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
 }
 
 fn api_error(status: StatusCode, message: &str) -> Response {
-    (status, Json(json!({ "ok": false, "error": message }))).into_response()
+    let mut response = (status, Json(json!({ "ok": false, "error": message }))).into_response();
+    response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
+    response.headers_mut().insert("vary", "Origin".parse().unwrap());
+    response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
+    response
 }
 
 
