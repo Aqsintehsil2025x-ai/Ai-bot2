@@ -56,3 +56,17 @@
 @media(max-width:760px){.signal-strip{grid-template-columns:repeat(2,1fr);padding:18px 20px}.signal-strip>div:first-child{grid-column:1/-1}.signal-strip>div:last-child{justify-content:flex-end}.pipeline{grid-template-columns:repeat(2,1fr)}.pipeline:before{display:none}.principle-grid{grid-template-columns:1fr}.pipeline-step{min-height:175px}}
 @media(max-width:420px){.pipeline{grid-template-columns:1fr}.signal-strip{font-size:8px}.signal-strip b{font-size:19px}.faq-list summary{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.discord-connect{padding-top:55px;padding-bottom:100px}
+.discord-card{position:relative;overflow:hidden;border:1px solid #625039;background:radial-gradient(ellipse at 85% 10%,#5c3a7950,transparent 42%),linear-gradient(135deg,#17131d,#100f15);padding:clamp(26px,5vw,58px)}
+.discord-card:after{content:"";position:absolute;right:-90px;top:-130px;width:330px;height:330px;border:1px solid #a78bfa35;border-radius:50%;box-shadow:0 0 0 35px #a78bfa0a,0 0 0 75px #d7b56d08;pointer-events:none}
+.discord-emblem{width:58px;height:58px;display:grid;place-items:center;border:1px solid #77613f;color:var(--gold);margin-bottom:30px;box-shadow:0 0 35px #a78bfa20}
+.discord-card h2{font-size:clamp(38px,5vw,60px);line-height:1.05;letter-spacing:-.06em;margin:17px 0}
+.discord-card>p{max-width:620px;color:var(--muted);font-size:13px;line-height:1.9}
+.discord-commands{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;max-width:760px;margin:28px 0}
+.discord-commands>div{display:flex;flex-direction:column;gap:7px;padding:15px;border:1px solid #34303b;background:#0d0c12}
+.discord-commands code{color:#e1c486;font:11px "DM Mono";overflow-wrap:anywhere}
+.discord-commands span{color:#898592;font-size:10px}
+.discord-actions{display:flex;gap:11px;flex-wrap:wrap;margin:25px 0 16px}
+.discord-card>small{display:block;color:#817c89;font-size:10px;line-height:1.7;max-width:670px}
+@media(max-width:600px){.discord-commands{grid-template-columns:1fr}.discord-actions{flex-direction:column;align-items:stretch}.discord-actions .button{justify-content:center}}
