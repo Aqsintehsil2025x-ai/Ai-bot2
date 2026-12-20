@@ -1,0 +1,81 @@
+/* XYRIN EMPIRE — unified amethyst visual system
+   Purple replaces the former gold accent across Home, Chat and Dashboard.
+   Motion stays purposeful and respects reduced-motion preferences. */
+:root{
+  --gold:#b99aff;
+  --violet:#c4a7ff;
+  --xy-accent:#b99aff;
+  --xy-accent-bright:#d5c2ff;
+  --xy-accent-deep:#7650bd;
+  --xy-accent-soft:rgba(185,154,255,.13);
+  --xy-accent-line:rgba(185,154,255,.38);
+  --xy-glow:rgba(153,112,235,.22);
+  --xy-panel:#15121d;
+  --xy-panel-raised:#1b1725;
+  --xy-focus:#d5c2ff;
+  color-scheme:dark;
+}
+::selection{background:rgba(185,154,255,.32);color:#fff}
+:focus-visible{outline:2px solid var(--xy-focus)!important;outline-offset:3px}
+a,button{-webkit-tap-highlight-color:transparent}
+.brand-mark{border-color:var(--xy-accent-line)!important;color:var(--xy-accent-bright)!important;box-shadow:0 0 20px var(--xy-glow)}
+.nav{box-shadow:0 8px 35px rgba(0,0,0,.12)}
+.nav-links a:hover,.back-link:hover,.message-tools button:hover{color:var(--xy-accent-bright)!important}
+.nav-login{border-color:var(--xy-accent-line)!important;color:var(--xy-accent-bright)!important;background:var(--xy-accent-soft)}
+.eyebrow,.hero h1 em,h2 em,.feature-icon,.node-state,.security-icon,.ticker b,
+.pipeline-step>svg,.principle-grid svg,.faq-list summary svg,.discord-emblem,
+.status-refresh,.chat-page-head h1 em,.chat-identity b em,.message-tools button:hover{color:var(--xy-accent-bright)!important}
+.eyebrow-line{background:var(--xy-accent)!important}
+.orb-core{border-color:var(--xy-accent)!important;color:var(--xy-accent-bright)!important}
+.orbit-two{border-color:rgba(185,154,255,.55)!important}
+.orb-dot{background:var(--xy-accent)!important;box-shadow:0 0 12px var(--xy-accent)!important}
+.button.primary{background:linear-gradient(115deg,#d5c2ff,#a987ef)!important;color:#171020!important;box-shadow:0 8px 26px rgba(153,112,235,.18)}
+.button.primary:hover{background:linear-gradient(115deg,#e3d7ff,#b99aff)!important}
+.feature:hover,.pipeline-step:hover,.principle-grid article:hover,.stack-node:hover{border-color:var(--xy-accent-line)!important;box-shadow:0 18px 50px rgba(0,0,0,.38),0 0 25px rgba(153,112,235,.08)}
+.feature-icon,.security-icon,.discord-emblem{border-color:var(--xy-accent-line)!important;background:rgba(185,154,255,.055)}
+.feature-tag{color:#cbb8f4!important}
+.main-node{border-color:var(--xy-accent-line)!important;background:linear-gradient(90deg,#211a2e,#17141f)!important}
+.stack-symbol{color:var(--xy-accent-bright)!important;border-color:var(--xy-accent-line)!important;background:var(--xy-accent-soft)!important}
+.node-state{color:var(--xy-accent-bright)!important}
+.security-panel{border-color:var(--xy-accent-line)!important;background:radial-gradient(circle at 0 0,rgba(119,80,189,.22),transparent 43%),#121117!important}
+.pipeline:before{background:linear-gradient(90deg,transparent,var(--xy-accent-line),var(--xy-accent-line),transparent)!important}
+.pipeline-step>svg{background:#17151d!important;box-shadow:0 0 0 9px #17151d!important}
+.faq-list summary:hover{color:var(--xy-accent-bright)}
+.discord-card{border-color:var(--xy-accent-line)!important;background:radial-gradient(ellipse at 85% 10%,rgba(119,80,189,.23),transparent 42%),linear-gradient(135deg,#17131f,#100f15)!important}
+.discord-card:after{border-color:rgba(185,154,255,.24)!important;box-shadow:0 0 0 35px rgba(185,154,255,.045),0 0 0 75px rgba(185,154,255,.025)!important}
+.discord-commands code{color:#d5c2ff!important}
+.status-refresh{color:#cbb8f4!important}
+.dash-link.active{background:rgba(185,154,255,.12)!important;color:var(--xy-accent-bright)!important;border-left-color:var(--xy-accent)!important}
+.auth-notice{border-color:var(--xy-accent-line)!important;background:linear-gradient(110deg,rgba(119,80,189,.16),#1b171f)!important}
+.lock-badge,.provider-avatar{background:var(--xy-accent-soft)!important;color:var(--xy-accent-bright)!important}
+.state.pending{color:var(--xy-accent-bright)!important}
+.progress-track span{background:linear-gradient(90deg,#7650bd,#c4a7ff)!important}
+.chat-page-head h1{background-image:linear-gradient(100deg,#f4eee3 8%,#c4a7ff 44%,#9a76df 72%,#f4eee3)!important}
+.standalone-chat-page{background:radial-gradient(ellipse at 50% 12%,rgba(119,80,189,.24),transparent 43%),radial-gradient(ellipse at 8% 70%,rgba(185,154,255,.07),transparent 35%),#09080e!important}
+.standalone-chat-page:before,.standalone-chat-page:after{border-color:rgba(185,154,255,.12)!important;box-shadow:0 0 0 70px rgba(185,154,255,.035),0 0 0 140px rgba(185,154,255,.02)!important}
+.chat-shell{border-color:rgba(185,154,255,.32)!important;box-shadow:0 35px 110px #0009,0 0 70px rgba(153,112,235,.12),inset 0 1px #ffffff0b!important}
+.chat-shell:before{background:linear-gradient(90deg,transparent,#d5c2ff,#8e69d6,transparent)!important}
+.chat-avatar,.message-avatar{border-color:rgba(185,154,255,.48)!important;color:#d5c2ff!important}
+.chat-avatar{background:radial-gradient(circle,#443052,#17121e)!important}
+.chat-model-chip{border-color:rgba(185,154,255,.34)!important;color:#d5c2ff!important;background:rgba(185,154,255,.08)!important}
+.chat-icon-button:hover{color:#d5c2ff!important;border-color:var(--xy-accent)!important}
+.message-heading>span,.chat-message.user .message-heading>span{color:#cbb4f5!important}
+.chat-message.user .message-body{border-color:rgba(185,154,255,.4)!important;background:linear-gradient(145deg,#282031,#1c1724)!important}
+.chat-message.user .message-avatar{border-color:rgba(185,154,255,.48)!important;color:#d5c2ff!important}
+.chat-suggestions>div:first-child{color:#c4a7ff!important}
+.suggestion-grid button:hover{border-color:var(--xy-accent)!important;background:rgba(185,154,255,.09)!important}
+.suggestion-grid button span{color:#c4a7ff!important}
+.composer-wrap{border-color:rgba(185,154,255,.34)!important;box-shadow:0 0 0 3px rgba(185,154,255,.06),inset 0 1px #ffffff08!important}
+.composer-wrap:focus-within{border-color:#c4a7ff!important;box-shadow:0 0 0 4px rgba(185,154,255,.15),0 0 35px rgba(153,112,235,.15)!important}
+.send-button{border-color:#c4a7ff!important;background:linear-gradient(120deg,#d5c2ff,#9f7cde)!important;color:#171020!important;box-shadow:0 5px 18px rgba(153,112,235,.2)!important}
+.send-button:hover:not(:disabled){box-shadow:0 9px 25px rgba(153,112,235,.35)!important}
+.thinking-line>span{background:#c4a7ff!important}
+.chat-messages{scrollbar-color:#71579d transparent!important}
+.chat-ambient i{background:#9b6bd1!important}
+.chat-ambient i:nth-child(2){background:#7650bd!important}
+@keyframes xy-purple-pulse{0%,100%{box-shadow:0 0 0 0 rgba(185,154,255,.05)}50%{box-shadow:0 0 0 8px rgba(185,154,255,0)}}
+.brand-mark:hover,.feature-icon:hover{animation:xy-purple-pulse 1.8s ease-in-out infinite}
+@media(max-width:760px){.nav-links{box-shadow:0 18px 35px rgba(0,0,0,.28)}}
+@media(prefers-reduced-motion:reduce){
+  .brand-mark:hover,.feature-icon:hover{animation:none!important}
+}
