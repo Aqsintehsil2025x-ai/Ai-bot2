@@ -244,3 +244,78 @@
 @media(max-width:850px){.mission-layout{grid-template-columns:1fr}.mission-picker{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.mission-section-label{grid-column:1/-1}.mission-card{margin:0}.mission-detail-title{margin:27px 0}.mission-bottom{margin-top:18px}}
 @media(max-width:560px){.mission-page{padding:28px 13px 65px}.mission-head h1{font-size:clamp(43px,13vw,62px)}.mission-picker{grid-template-columns:1fr}.mission-card{padding:12px}.mission-detail{padding:18px 14px}.mission-detail-title{align-items:flex-start;gap:15px}.mission-orbit{width:58px;height:58px}.mission-controls{flex-direction:column}.mission-controls .button{justify-content:center}.mission-step{padding:11px 9px}.mission-step small{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.mission-page:before,.mission-page:after,.mission-head h1,.mission-orbit,.mission-orbit:before,.mission-orbit:after,.mission-detail:before,.mission-step.active>i{animation:none!important}.mission-head,.mission-picker,.mission-detail,.mission-bottom,.mission-explainer{animation:none!important;filter:none!important}}
+
+
+/* Mission Center: compact mission rail + central conversation */
+.mission-workspace{position:relative;isolation:isolate;min-height:calc(100vh - 76px);overflow:hidden;padding:38px clamp(14px,4vw,54px) 70px;background:radial-gradient(ellipse at 76% 8%,#7545b52b,transparent 38%),radial-gradient(ellipse at 10% 75%,#4c2c8520,transparent 36%),#09080f}
+.mission-workspace:before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background-image:linear-gradient(#a78bfa08 1px,transparent 1px),linear-gradient(90deg,#a78bfa08 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(ellipse at center,#000,transparent 82%);animation:mission-grid 32s linear infinite}
+.mission-workspace-head{max-width:1320px;margin:0 auto 25px;display:flex;align-items:flex-end;justify-content:space-between;gap:25px}
+.mission-workspace-head .back-link{margin-bottom:20px}
+.mission-workspace-head .eyebrow{color:#b99aff}
+.mission-workspace-head h1{font-size:clamp(34px,4.5vw,54px);line-height:1.02;letter-spacing:-.065em;margin:12px 0 0;color:#f1ecfa}
+.mission-workspace-head h1 em{font-style:normal;color:#b99aff}
+.mission-workspace-grid{position:relative;display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;max-width:1320px;min-height:690px;margin:0 auto;align-items:stretch}
+.mission-rail,.mission-chat-panel{border:1px solid #49385f;border-radius:17px;background:linear-gradient(145deg,#171321ed,#0e0c15f7);box-shadow:0 25px 80px #0006;backdrop-filter:blur(16px)}
+.mission-rail{padding:17px 13px;display:flex;flex-direction:column;gap:8px;animation:mission-enter .7s both}
+.mission-rail-heading{display:flex;align-items:center;justify-content:space-between;padding:3px 7px 12px;color:#c5aaff;font:9px "DM Mono";letter-spacing:.15em}
+.mission-rail-heading small{color:#81758f;font-size:8px}
+.mission-rail-item{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:12px 9px;border:1px solid transparent;border-radius:11px;background:#ffffff03;text-align:left;cursor:pointer;transition:transform .25s,border-color .25s,background .25s,box-shadow .25s}
+.mission-rail-item:hover{transform:translateX(3px);border-color:#8d6acb66;background:#a78bfa09}
+.mission-rail-item.active{border-color:#9875d1;background:linear-gradient(105deg,#8b5cf629,#a78bfa08);box-shadow:0 0 25px #8b5cf61c}
+.mission-rail-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid #69518f;border-radius:10px;color:#c2a8ff;background:#a78bfa12}
+.mission-rail-copy{display:grid;gap:5px;min-width:0;flex:1}
+.mission-rail-copy small{color:#a88bdc;font:7px "DM Mono";letter-spacing:.1em}
+.mission-rail-copy b{font-size:11px;color:#eee9f7}
+.mission-rail-copy em{font-style:normal;color:#91899d;font-size:9px;line-height:1.5}
+.mission-rail-item>svg{color:#9b8bad;flex:none}
+.mission-rail-note{display:flex;align-items:flex-start;gap:8px;margin-top:auto;padding:14px 7px 3px;border-top:1px solid #ffffff10;color:#8e849c;font-size:9px;line-height:1.6}
+.mission-rail-note svg{flex:none;color:#b99aff}
+.mission-chat-panel{position:relative;display:flex;flex-direction:column;min-width:0;min-height:690px;overflow:hidden;animation:mission-enter .8s .1s both}
+.mission-chat-panel:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,#a78bfa,#e0d2ff,#a78bfa,transparent);background-size:200% 100%;animation:mission-scan 5s linear infinite}
+.mission-chat-top{display:flex;align-items:center;gap:12px;padding:17px 21px;border-bottom:1px solid #ffffff10;background:linear-gradient(90deg,#ffffff05,transparent)}
+.mission-chat-mark{display:grid;place-items:center;width:39px;height:39px;border:1px solid #8265ad;border-radius:12px;color:#d4c2ff;background:radial-gradient(circle,#553d76,#1a1425);box-shadow:0 0 25px #a78bfa26}
+.mission-chat-top>div:nth-child(2){display:grid;gap:5px;min-width:0}
+.mission-chat-top small{font:8px "DM Mono";letter-spacing:.13em;color:#a88bdc}
+.mission-chat-top b{font-size:13px;color:#f0eafa}
+.mission-chat-top .chat-icon-button{margin-left:auto}
+.mission-chat-context{display:flex;align-items:center;gap:9px;padding:10px 22px;border-bottom:1px solid #ffffff0a;color:#a59caf;font-size:10px;line-height:1.5}
+.mission-chat-context svg{flex:none;color:#c3a5ff}
+.mission-chat-messages{display:flex;flex:1;flex-direction:column;gap:20px;min-height:330px;max-height:calc(100vh - 430px);overflow:auto;padding:24px clamp(16px,3vw,34px);scrollbar-width:thin;scrollbar-color:#51435e transparent}
+.mission-chat-message{display:flex;align-items:flex-start;gap:10px;max-width:88%;animation:message-arrive .4s both}
+.mission-chat-message.user{align-self:flex-end;flex-direction:row-reverse}
+.mission-chat-avatar{display:grid;place-items:center;flex:none;width:31px;height:31px;border:1px solid #765b9b;border-radius:10px;background:#261d35;color:#d6c4ff;font:10px "DM Mono"}
+.mission-chat-message.user .mission-chat-avatar{border-color:#9b7bcb;background:#332546;color:#e2d2ff}
+.mission-chat-bubble{min-width:0;padding:13px 15px;border:1px solid #40354e;border-radius:4px 13px 13px 13px;background:linear-gradient(145deg,#1a1722,#13111a)}
+.mission-chat-message.user .mission-chat-bubble{border-color:#685185;border-radius:13px 4px 13px 13px;background:linear-gradient(145deg,#292037,#1c1725)}
+.mission-chat-message.error .mission-chat-bubble{border-color:#895b68}
+.mission-chat-meta{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.mission-chat-meta b{font:8px "DM Mono";letter-spacing:.14em;color:#c7a9ff}
+.mission-chat-message.user .mission-chat-meta b{color:#d7b9ff}
+.mission-chat-meta small{font:7px "DM Mono";color:#82798e}
+.mission-chat-bubble p{margin:0;color:#ded9e8;font-size:12px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.mission-copy{display:flex;align-items:center;gap:5px;margin-top:10px;padding:5px 7px;border:1px solid #51435f;border-radius:6px;background:#ffffff04;color:#a99bb9;font-size:9px;cursor:pointer}
+.mission-thinking{display:flex;align-items:center;gap:6px;color:#a99bb9;font-size:10px}
+.mission-thinking i{width:5px;height:5px;border-radius:50%;background:#c4a9ff;animation:typing-dot 1s infinite}
+.mission-thinking i:nth-child(2){animation-delay:.15s}.mission-thinking i:nth-child(3){animation-delay:.3s}
+.mission-starter{padding:0 clamp(16px,3vw,34px) 16px;animation:message-arrive .45s both}
+.mission-starter>span{display:block;margin-bottom:8px;color:#a88bdc;font:8px "DM Mono";letter-spacing:.13em}
+.mission-starter button{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;padding:12px 14px;border:1px solid #655080;border-radius:10px;background:#a78bfa0d;color:#ddd1f3;text-align:left;font-size:10px;line-height:1.6;cursor:pointer;transition:.2s}
+.mission-starter button:hover{border-color:#b99aff;background:#a78bfa18}
+.mission-starter button svg{flex:none;color:#c5aaff}
+.mission-composer{padding:14px clamp(14px,2.5vw,22px) 10px;border-top:1px solid #ffffff10;background:linear-gradient(180deg,#111018,#0c0b11)}
+.mission-composer-box{padding:10px 12px 9px;border:1px solid #4b405c;border-radius:13px;background:#17141e;transition:border-color .25s,box-shadow .25s}
+.mission-composer-box:focus-within{border-color:#a78bfa;box-shadow:0 0 0 3px #a78bfa18,0 0 28px #8b5cf61c}
+.mission-composer textarea{display:block;width:100%;min-height:55px;max-height:170px;resize:vertical;border:0;outline:0;background:transparent;color:#f1edf6;font:12px/1.7 Manrope}
+.mission-composer textarea::placeholder{color:#797184}
+.mission-composer-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:7px}
+.mission-composer-actions>span{color:#82798e;font:8px "DM Mono"}
+.mission-composer-actions button{display:flex;align-items:center;gap:8px;padding:9px 14px;border:0;border-radius:9px;background:linear-gradient(110deg,#d1bdff,#9875d1);color:#170f22;font-size:10px;font-weight:800;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.mission-composer-actions button:hover{transform:translateY(-2px);box-shadow:0 7px 20px #8b5cf644}
+.mission-composer-actions button:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+.mission-composer-foot{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:#777082;font:8px "DM Mono"}
+.mission-composer-foot span{display:flex;align-items:center;gap:5px}
+.mission-composer-foot svg{color:#b99aff}
+.mission-chat-disclaimer{padding:0 18px 12px;text-align:center;color:#716c79;font-size:8px;line-height:1.6}
+@media(max-width:850px){.mission-workspace-grid{grid-template-columns:1fr;min-height:0}.mission-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mission-rail-heading,.mission-rail-note{grid-column:1/-1}.mission-rail-note{margin-top:5px}.mission-chat-panel{min-height:650px}.mission-chat-messages{max-height:55vh}}
+@media(max-width:560px){.mission-workspace{padding:25px 11px 50px}.mission-workspace-head{align-items:flex-start;flex-direction:column;margin-bottom:18px}.mission-workspace-head h1{font-size:37px}.mission-workspace-head .live-status{flex-direction:row;flex-wrap:wrap}.mission-rail{grid-template-columns:1fr;padding:11px}.mission-rail-item{padding:10px}.mission-chat-panel{min-height:620px;border-radius:13px}.mission-chat-top{padding:13px}.mission-chat-context{padding:9px 14px}.mission-chat-messages{min-height:300px;max-height:52vh;padding:18px 12px;gap:15px}.mission-chat-message{max-width:100%;gap:7px}.mission-chat-avatar{width:27px;height:27px}.mission-chat-bubble{padding:11px 12px}.mission-chat-bubble p{font-size:11px}.mission-composer-foot{font-size:7px;flex-direction:column}.mission-composer-actions>span{font-size:7px}}
+@media(prefers-reduced-motion:reduce){.mission-workspace:before,.mission-chat-panel:before,.mission-thinking i{animation:none!important}.mission-workspace-head,.mission-rail,.mission-chat-panel,.mission-chat-message,.mission-starter{animation:none!important}}
