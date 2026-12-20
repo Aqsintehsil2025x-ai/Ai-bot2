@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: xyrin-agent-core
+    runtime: rust
+    region: frankfurt
+    plan: free
+    rootDir: xyrin-agent-rust
+    buildCommand: cargo build --release
+    startCommand: ./target/release/xyrin-agent-rust
+    healthCheckPath: /healthz
+    maxShutdownDelaySeconds: 30
+    autoDeployTrigger: commit
+    envVars:
+      - key: RUST_LOG
+        value: info
+      - key: XYRIN_API_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
