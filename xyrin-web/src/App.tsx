@@ -43,8 +43,8 @@ function UniverseTelemetry(){
  return <div className="universe-telemetry"><div className="telemetry-title"><RadioTower size={13}/> LIVE SYSTEM TELEMETRY <small>{state.checked?"UPDATED "+state.checked:"CONNECTING"}</small></div><div className="telemetry-metrics"><div><span>CORE</span><b><i className={dot(state.core)}/>{state.core.toUpperCase()}</b></div><div><span>DISCORD GATEWAY</span><b><i className={dot(state.discord)}/>{state.discord.toUpperCase()}</b></div><div><span>API LATENCY</span><b>{state.latency===null?"—":state.latency+" ms"}</b></div></div></div>;
 }
 function MessageText({content}:{content:string}){
- const parts=content.split(/(https?:\\/\\/[^\\s<>()]+)/g);
- return <>{parts.map((part,i)=>/^https?:\\/\\//.test(part)?<a key={i} href={part} target="_blank" rel="noreferrer noopener" className="message-source-link">{part}</a>:part)}</>;
+ const parts=content.split(/(https:[^\\s<>()]+)/g);
+ return <>{parts.map((part,i)=>part.startsWith("https://")?<a key={i} href={part} target="_blank" rel="noreferrer noopener" className="message-source-link">{part}</a>:part)}</>;
 }
 function UniverseCommandCenter(){
  const [open,setOpen]=useState(false);const [query,setQuery]=useState("");const [theme,setTheme]=useState(()=>{try{return localStorage.getItem("xyrin-universe-theme")||"void"}catch{return "void"}});
