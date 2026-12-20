@@ -71,9 +71,10 @@ function MissionCenter(){
  const [busy,setBusy]=useState(false);
  const [messages,setMessages]=useState<Array<{role:"user"|"assistant";content:string;meta?:string;error?:boolean}>>([{role:"assistant",content:"Xyrin Mission Center hazır. Soldan bir görev seç veya doğrudan mesajını yaz. Seçtiğin görev, konuşmanın bağlamına eklenir."}]);
  const [saveLocal,setSaveLocal]=useState(false);
+ const [historyReady,setHistoryReady]=useState(false);
  const [showFlow,setShowFlow]=useState(false);
- useEffect(()=>{try{const enabled=localStorage.getItem("xyrin-save-history")==="yes";setSaveLocal(enabled);if(enabled){const saved=localStorage.getItem("xyrin-mission-history");if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))setMessages(parsed.slice(-80));}}}catch{}},[]);
- useEffect(()=>{try{if(saveLocal){localStorage.setItem("xyrin-save-history","yes");localStorage.setItem("xyrin-mission-history",JSON.stringify(messages.slice(-80)));}else{localStorage.removeItem("xyrin-save-history");localStorage.removeItem("xyrin-mission-history");}}catch{}},[saveLocal,messages]);
+ useEffect(()=>{try{const enabled=localStorage.getItem("xyrin-save-history")==="yes";setSaveLocal(enabled);if(enabled){const saved=localStorage.getItem("xyrin-mission-history");if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))setMessages(parsed.slice(-80));}}}catch{}setHistoryReady(true);},[]);
+ useEffect(()=>{if(!historyReady)return;try{if(saveLocal){localStorage.setItem("xyrin-save-history","yes");localStorage.setItem("xyrin-mission-history",JSON.stringify(messages.slice(-80)));}else{localStorage.removeItem("xyrin-save-history");localStorage.removeItem("xyrin-mission-history");}}catch{}},[historyReady,saveLocal,messages]);
  const [copied,setCopied]=useState<number|null>(null);
  const bottomRef=useRef<HTMLDivElement|null>(null);
  const inputRef=useRef<HTMLTextAreaElement|null>(null);
@@ -92,7 +93,7 @@ function MissionCenter(){
  function clearChat(){if(busy)return;setMessages([{role:"assistant",content:"Yeni oturum başladı. "+active.title+" görevi için hazırım. Ne üzerinde çalışalım?"}]);setPrompt("");if(saveLocal){try{localStorage.removeItem("xyrin-mission-history")}catch{}}}
  async function copyMessage(content:string,index:number){try{await navigator.clipboard.writeText(content);setCopied(index);window.setTimeout(()=>setCopied(v=>v===index?null:v),1600);}catch{setCopied(null);}}
  return <main ref={workspaceRef} className="mission-workspace">
-  <UniverseBackdrop pulse={pulsar}/>
+  <UniverseBackdrop pulse={pulsar||busy}/>
   <div className="universe-hud"><div className="universe-brand"><span className="universe-live-dot"/> XYRIN / UNIVERSE <small>DEEP SPACE INTERFACE</small></div><div className="universe-actions"><button onClick={()=>setPulsar(v=>!v)} className={pulsar?"universe-action active":"universe-action"}><RadioTower size={14}/>{pulsar?"PULSAR ACTIVE":"ACTIVATE PULSAR"}</button><button onClick={toggleFullscreen} className="universe-action" title="Tam ekran">{fullscreen?<Minimize2 size={14}/>:<Maximize2 size={14}/>} {fullscreen?"EXIT":"FULLSCREEN"}</button></div></div>
   <div className="mission-workspace-head"><div><Link to="/" className="back-link"><ArrowRight size={14}/> Ana sayfa</Link><div className="eyebrow left">XYRIN EMPIRE / MISSION CENTER</div><h1>Görevini seç.<br/><em>Birlikte ilerleyelim.</em></h1></div><Status/></div>
   <div className="mission-workspace-grid">
