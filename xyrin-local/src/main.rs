@@ -1,7 +1,7 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use serde::Serialize;
-use std::{io::{self, Write}, process::{Command, Stdio}, time::Duration};
+use std::{io::{self, Write}, process::{Command, Stdio}};
 
 #[derive(Parser)]
 #[command(name="xyrin-local", version, about="Xyrin Local Executor — explicit-consent test runner")]
