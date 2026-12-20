@@ -9,9 +9,9 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serenity::{async_trait, all::{ActivityData, OnlineStatus}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
-use std::{env, net::SocketAddr, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
+use std::{collections::VecDeque, env, net::SocketAddr, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 use subtle::ConstantTimeEq;
-use tokio::{net::TcpListener, sync::{RwLock, Semaphore}};
+use tokio::{net::TcpListener, sync::{Mutex, RwLock, Semaphore}};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
@@ -55,6 +55,7 @@ struct AppState {
     http: Client,
     ai_slots: Arc<Semaphore>,
     discord_gateway_connected: Arc<AtomicBool>,
+    public_chat_requests: Arc<Mutex<VecDeque<Instant>>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -66,6 +67,10 @@ struct DispatchRequest {
     #[serde(default)]
     user_id: String,
 }
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicChatRequest { prompt: String }
 
 #[derive(Debug, Serialize)]
 struct DispatchResponse {
@@ -259,6 +264,7 @@ async fn main() {
             .expect("HTTP client initialization failed"),
         ai_slots: Arc::new(Semaphore::new(3)),
         discord_gateway_connected: Arc::new(AtomicBool::new(false)),
+        public_chat_requests: Arc::new(Mutex::new(VecDeque::new())),
     };
 
     if let Some(discord_token) = nonempty_env("DISCORD_BOT_TOKEN") {
@@ -290,6 +296,7 @@ async fn main() {
         .route("/", get(root))
         .route("/healthz", get(health))
         .route("/v1/dispatch", post(dispatch))
+        .route("/v1/public-chat", post(public_chat).options(public_chat_options))
         .layer(DefaultBodyLimit::max(16 * 1024))
         .with_state(state);
 
@@ -337,6 +344,59 @@ async fn health(State(state): State<AppState>) -> Json<HealthResponse> {
         discord_configured: nonempty_env("DISCORD_BOT_TOKEN").is_some(),
         discord_gateway_connected: state.discord_gateway_connected.load(Ordering::Relaxed),
     })
+}
+
+async fn public_chat_options(headers: HeaderMap) -> Response {
+    if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    (StatusCode::NO_CONTENT, [
+        ("access-control-allow-origin", "https://xyrin-empire-web.onrender.com"),
+        ("access-control-allow-methods", "POST, OPTIONS"),
+        ("access-control-allow-headers", "Content-Type"),
+        ("access-control-max-age", "86400"),
+        ("vary", "Origin"),
+    ]).into_response()
+}
+
+async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(request): Json<PublicChatRequest>) -> Response {
+    if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
+        return api_error(StatusCode::FORBIDDEN, "Origin not allowed");
+    }
+    let prompt = request.prompt.trim();
+    if prompt.is_empty() { return api_error(StatusCode::BAD_REQUEST, "Mesaj boş ola bilməz."); }
+    if prompt.chars().count() > 2_000 { return api_error(StatusCode::PAYLOAD_TOO_LARGE, "Mesaj maksimum 2000 karakter olabilir."); }
+    {
+        let now = Instant::now();
+        let mut requests = state.public_chat_requests.lock().await;
+        while requests.front().is_some_and(|time| now.duration_since(*time) >= Duration::from_secs(60)) {
+            requests.pop_front();
+        }
+        if requests.len() >= 8 {
+            return api_error(StatusCode::TOO_MANY_REQUESTS, "Sohbet yoğun. Bir dakika sonra tekrar deneyin.");
+        }
+        requests.push_back(now);
+    }
+    let _permit = match state.ai_slots.acquire().await {
+        Ok(permit) => permit,
+        Err(_) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AI capacity unavailable"),
+    };
+    let enriched = enrich_prompt_with_web(&state, prompt).await;
+    match ask_with_fallback(&state, &enriched, false).await {
+        Ok((answer, used_provider)) => {
+            let model = match used_provider { Provider::Gemini => state.gemini_model.clone(), Provider::Nvidia => state.nvidia_model.clone() };
+            let response = Json(DispatchResponse { ok: true, content: answer, provider: used_provider.as_str().to_string(), model }).into_response();
+            let mut response = response;
+            response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
+            response.headers_mut().insert("vary", "Origin".parse().unwrap());
+            response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
+            response
+        }
+        Err(err) => {
+            warn!(error = %err, "Public website chat request failed");
+            api_error(StatusCode::BAD_GATEWAY, "AI hizmeti şu anda yanıt veremiyor. Lütfen sonra tekrar deneyin.")
+        }
+    }
 }
 
 async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(request): Json<DispatchRequest>) -> Response {
