@@ -8,7 +8,7 @@ use axum::{
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use serenity::{async_trait, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::*};
+use serenity::{async_trait, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
 use std::{env, net::SocketAddr, sync::Arc, time::Duration};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{RwLock, Semaphore}};
@@ -259,7 +259,7 @@ async fn main() {
                 state: gateway_state,
                 bot_id: Arc::new(RwLock::new(None)),
             };
-            match Client::builder(discord_token, intents).event_handler(handler).await {
+            match DiscordClient::builder(discord_token, intents).event_handler(handler).await {
                 Ok(mut client) => {
                     if let Err(err) = client.start().await {
                         error!(error = %err, "Discord Gateway disconnected");
