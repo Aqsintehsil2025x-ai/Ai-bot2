@@ -100,3 +100,6 @@
 .chat-form .button:disabled{opacity:.45;cursor:not-allowed}
 .chat-disclaimer{padding:0 22px 18px;margin:0;color:#777481;font-size:10px;line-height:1.7}
 @media(max-width:600px){.live-status{flex-direction:column}.chat-top{align-items:flex-start;flex-direction:column}.chat-message{max-width:100%}.chat-form>div{align-items:stretch;flex-direction:column}.chat-form .button{justify-content:center}}
+
+/* Standalone AI conversation page */
+.standalone-chat-page{min-height:calc(100vh - 76px);padding:58px 24px 100px;background:radial-gradient(ellipse at 50% 0%,#39264a44,transparent 42%),#0b0a10}.chat-page-head{max-width:900px;margin:0 auto 35px}.chat-page-head .eyebrow{margin:30px 0 16px}.chat-page-head h1{font-size:clamp(42px,7vw,72px);letter-spacing:-.07em;margin:0 0 14px}.chat-page-head h1 em{font-style:normal;color:var(--gold)}.chat-page-head>p{max-width:650px;color:var(--muted);font-size:13px;line-height:1.9}.standalone-chat-page .chat-shell{min-height:520px}.standalone-chat-page .chat-messages{min-height:360px}@media(max-width:600px){.standalone-chat-page{padding:32px 15px 70px}.chat-page-head .eyebrow{margin-top:25px}}
