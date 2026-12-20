@@ -67,7 +67,9 @@ function MissionCenter(){
  }
  function clearChat(){if(busy)return;setMessages([{role:"assistant",content:"Yeni oturum başladı. "+active.title+" görevi için hazırım. Ne üzerinde çalışalım?"}]);setPrompt("");}
  async function copyMessage(content:string,index:number){try{await navigator.clipboard.writeText(content);setCopied(index);window.setTimeout(()=>setCopied(v=>v===index?null:v),1600);}catch{setCopied(null);}}
- return <main className="mission-workspace">
+ return <main ref={workspaceRef} className="mission-workspace">
+  <UniverseBackdrop pulse={pulsar}/>
+  <div className="universe-hud"><div className="universe-brand"><span className="universe-live-dot"/> XYRIN / UNIVERSE <small>DEEP SPACE INTERFACE</small></div><div className="universe-actions"><button onClick={()=>setPulsar(v=>!v)} className={pulsar?"universe-action active":"universe-action"}><RadioTower size={14}/>{pulsar?"PULSAR ACTIVE":"ACTIVATE PULSAR"}</button><button onClick={toggleFullscreen} className="universe-action" title="Tam ekran">{fullscreen?<Minimize2 size={14}/>:<Maximize2 size={14}/>} {fullscreen?"EXIT":"FULLSCREEN"}</button></div></div>
   <div className="mission-workspace-head"><div><Link to="/" className="back-link"><ArrowRight size={14}/> Ana sayfa</Link><div className="eyebrow left">XYRIN EMPIRE / MISSION CENTER</div><h1>Görevini seç.<br/><em>Birlikte ilerleyelim.</em></h1></div><Status/></div>
   <div className="mission-workspace-grid">
    <aside className="mission-rail"><div className="mission-rail-heading"><span>GÖREVLER</span><small>04 MODÜL</small></div>{missions.map((m,i)=>{const MIcon=m.icon;return <button key={m.id} className={selected===i?"mission-rail-item active":"mission-rail-item"} onClick={()=>setSelected(i)}><span className="mission-rail-icon"><MIcon size={18}/></span><span className="mission-rail-copy"><small>{m.number} / {m.category}</small><b>{m.title}</b><em>{m.summary}</em></span><ChevronRight size={15}/></button>})}<div className="mission-rail-note"><ShieldCheck size={14}/> Görev seçimi, AI yanıtına bağlam olarak eklenir.</div></aside>
