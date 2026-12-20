@@ -8,6 +8,7 @@ use axum::{
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use serenity::{async_trait, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::*};
 use std::{env, net::SocketAddr, sync::Arc, time::Duration};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{RwLock, Semaphore}};
@@ -159,6 +160,70 @@ struct HealthResponse {
     api_auth_configured: bool,
 }
 
+
+struct DiscordHandler {
+    state: AppState,
+    bot_id: Arc<RwLock<Option<UserId>>>,
+}
+
+#[async_trait]
+impl EventHandler for DiscordHandler {
+    async fn ready(&self, _ctx: Context, ready: Ready) {
+        *self.bot_id.write().await = Some(ready.user.id);
+        info!("Discord Gateway connected; mention listener is ready");
+    }
+
+    async fn message(&self, ctx: Context, msg: Message) {
+        if msg.author.bot {
+            return;
+        }
+        let Some(bot_id) = *self.bot_id.read().await else {
+            return;
+        };
+        if !msg.mentions.iter().any(|user| user.id == bot_id) {
+            return;
+        }
+
+        let mut prompt = msg.content
+            .replace(&format!("<@{}>", bot_id), "")
+            .replace(&format!("<@!{}>", bot_id), "")
+            .trim()
+            .to_string();
+
+        let answer = if prompt.is_empty() {
+            "Buradayam, Efendim. Nə etmək istəyirsiniz?".to_string()
+        } else if prompt.chars().count() > MAX_PROMPT_CHARS {
+            "Mesaj çox uzundur. Zəhmət olmasa, 4000 simvoldan qısa yazın.".to_string()
+        } else {
+            let selected = *self.state.selected_provider.read().await;
+            let _permit = match self.state.ai_slots.acquire().await {
+                Ok(permit) => permit,
+                Err(_) => {
+                    let _ = msg.channel_id.say(&ctx.http, "Hazırda sorğuları qəbul edə bilmirəm.").await;
+                    return;
+                }
+            };
+            let result = match selected {
+                Provider::Gemini => ask_gemini(&self.state, &prompt).await,
+                Provider::Nvidia => ask_nvidia(&self.state, &prompt).await,
+            };
+            match result {
+                Ok(text) => text,
+                Err(err) => {
+                    warn!(provider = selected.as_str(), error = %err, "Discord mention AI request failed");
+                    "AI xidməti hazırda cavab vermir. Bir az sonra yenidən yoxlayın.".to_string()
+                }
+            }
+        };
+
+        prompt.clear();
+        let reply: String = answer.chars().take(1900).collect();
+        if let Err(err) = msg.channel_id.say(&ctx.http, reply).await {
+            warn!(error = %err, "Failed to send Discord mention reply");
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
@@ -183,6 +248,29 @@ async fn main() {
             .expect("HTTP client initialization failed"),
         ai_slots: Arc::new(Semaphore::new(3)),
     };
+
+    if let Some(discord_token) = nonempty_env("DISCORD_BOT_TOKEN") {
+        let gateway_state = state.clone();
+        tokio::spawn(async move {
+            let intents = GatewayIntents::GUILD_MESSAGES
+                | GatewayIntents::DIRECT_MESSAGES
+                | GatewayIntents::MESSAGE_CONTENT;
+            let handler = DiscordHandler {
+                state: gateway_state,
+                bot_id: Arc::new(RwLock::new(None)),
+            };
+            match Client::builder(discord_token, intents).event_handler(handler).await {
+                Ok(mut client) => {
+                    if let Err(err) = client.start().await {
+                        error!(error = %err, "Discord Gateway disconnected");
+                    }
+                }
+                Err(err) => error!(error = %err, "Discord Gateway client initialization failed"),
+            }
+        });
+    } else {
+        warn!("DISCORD_BOT_TOKEN is not configured; Discord mention listener is disabled");
+    }
 
     let app = Router::new()
         .route("/", get(root))
