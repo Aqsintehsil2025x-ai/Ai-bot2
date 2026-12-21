@@ -804,3 +804,44 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .model-picker select option{background:#17121f;color:#eee7fa}
 .model-picker:focus-within{border-color:#a77bff;box-shadow:0 0 0 3px rgba(167,123,255,.1)}
 @media(max-width:680px){.chat-top-actions{flex-wrap:wrap;justify-content:flex-end}.model-picker{order:3;max-width:100%}.model-picker select{max-width:48vw}}
+
+
+/* DUAL MODEL WORKBENCH — live, NVIDIA-inspired motion language */
+.chat-model-chip{position:relative;overflow:hidden}
+.chat-model-chip:after{content:"";position:absolute;inset:0;transform:translateX(-120%);background:linear-gradient(100deg,transparent,rgba(207,183,255,.18),transparent);animation:dual-chip-sweep 5s ease-in-out infinite}
+.parallel-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 10px}
+.parallel-result{position:relative;min-width:0;overflow:hidden;border:1px solid rgba(180,146,240,.25);border-radius:15px;background:linear-gradient(145deg,rgba(35,25,51,.92),rgba(15,12,23,.96));box-shadow:0 12px 35px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035);animation:parallel-card-in .55s cubic-bezier(.2,.8,.2,1) both}
+.parallel-result:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(207,180,255,.8),transparent);opacity:.8}
+.parallel-result header{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid rgba(180,146,240,.13);background:linear-gradient(100deg,rgba(167,139,250,.08),transparent)}
+.parallel-provider-icon,.parallel-live-orb{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border:1px solid rgba(193,163,255,.35);border-radius:10px;background:rgba(167,139,250,.12);color:#d7c1ff;box-shadow:0 0 22px rgba(167,139,250,.1)}
+.parallel-result header>span:nth-child(2){display:grid;gap:3px;min-width:0}
+.parallel-result header b,.parallel-live-card b{font-size:10px;letter-spacing:.13em;color:#eee5ff}
+.parallel-result header small,.parallel-live-card small{font-size:8px;letter-spacing:.1em;color:#9c8bad}
+.parallel-complete{margin-left:auto;color:#a9f0cb;font-size:10px;font-style:normal;text-shadow:0 0 12px rgba(119,230,173,.55)}
+.parallel-result-copy{padding:14px 15px 16px;color:#ded4ed;font-size:12px;line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap}
+.nvidia-result{animation-delay:.09s}
+.nvidia-result .parallel-provider-icon{color:#c9b4ff;background:rgba(125,94,190,.16)}
+.parallel-live-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.parallel-live-card{position:relative;display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;padding:12px;border:1px solid rgba(181,148,240,.25);border-radius:13px;background:linear-gradient(120deg,rgba(35,25,52,.92),rgba(16,12,24,.94));isolation:isolate}
+.parallel-live-card:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 10% 50%,rgba(164,126,235,.16),transparent 48%);animation:parallel-breathe 2.8s ease-in-out infinite}
+.parallel-live-card>div:nth-child(2){display:grid;gap:4px;min-width:0}
+.parallel-live-card small{white-space:nowrap}
+.parallel-live-state{margin-left:auto;color:#c7a8ff;font-size:8px;letter-spacing:.1em;white-space:nowrap;animation:parallel-state-pulse 1.4s ease-in-out infinite}
+.parallel-live-orb{animation:parallel-orbit-glow 2.4s ease-in-out infinite}
+.nvidia-orb{animation-delay:.35s}
+.parallel-scanline{position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#a98aff,transparent);transform:translateX(-100%);animation:parallel-scan 2.2s ease-in-out infinite}
+.parallel-sync-line{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;color:#a995c4;font-size:8px;letter-spacing:.15em;padding:4px 0}
+.parallel-sync-line i{height:1px;width:38px;background:linear-gradient(90deg,transparent,#a98aff)}
+.parallel-sync-line i:last-child{transform:rotate(180deg)}
+.mission-parallel-indicator{display:flex;flex-wrap:wrap;align-items:center;gap:9px 14px;padding:12px 14px;border:1px solid rgba(167,139,250,.2);border-radius:12px;background:linear-gradient(120deg,rgba(167,139,250,.1),rgba(17,13,26,.6));color:#cbb7ed;font-size:9px;letter-spacing:.08em}
+.mission-parallel-indicator>span{display:inline-flex;align-items:center;gap:6px}
+.mission-parallel-indicator>small{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:#a9f0cb;font-size:8px;letter-spacing:.1em}
+.mission-parallel-indicator>small i{width:6px;height:6px;border-radius:50%;background:#9ee9bf;box-shadow:0 0 12px #9ee9bf;animation:parallel-state-pulse 1.2s infinite}
+@keyframes parallel-card-in{from{opacity:0;transform:translateY(14px) scale(.985);filter:blur(5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes parallel-scan{0%{transform:translateX(-110%)}65%,100%{transform:translateX(110%)}}
+@keyframes parallel-breathe{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes parallel-state-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes parallel-orbit-glow{0%,100%{box-shadow:0 0 8px rgba(167,139,250,.08);transform:scale(.97)}50%{box-shadow:0 0 25px rgba(167,139,250,.32);transform:scale(1.04)}}
+@keyframes dual-chip-sweep{0%,65%{transform:translateX(-120%)}90%,100%{transform:translateX(120%)}}
+@media(max-width:760px){.parallel-results,.parallel-live-grid{grid-template-columns:1fr}.parallel-sync-line{grid-column:1}.parallel-live-state{font-size:7px}.parallel-result-copy{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.parallel-result,.parallel-live-card:after,.parallel-live-orb,.parallel-live-state,.parallel-scanline,.chat-model-chip:after{animation:none!important}}
