@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, Check, ChevronRight, 
 
 const CORE_BASE = window.location.hostname === "xyrin-empire-web.onrender.com" ? "https://xyrin-agent-core-5wk7.onrender.com" : "";
 const core = CORE_BASE + "/healthz";
+const discordGatewayHealth = CORE_BASE + "/healthz";
 const discordBotInvite = "https://discord.com/oauth2/authorize?client_id=1584168907848163530&scope=bot%20applications.commands&permissions=0";
 function Nav(){const [open,setOpen]=useState(false);return <header className="nav"><Link to="/" className="brand"><span className="brand-mark">X</span><span>XYRIN<span className="muted"> / EMPIRE</span></span></Link><button className="mobile-menu" onClick={()=>setOpen(!open)} aria-label="Menüyü aç/kapat">{open?<X/>:<Menu/>}</button><nav className={open?"nav-links open":"nav-links"}><a href="/#capabilities" onClick={()=>setOpen(false)}>Yetenekler</a><a href="/#command-deck" onClick={()=>setOpen(false)}>Sistemler</a><a href="/#architecture" onClick={()=>setOpen(false)}>Mimari</a><a href="/#security" onClick={()=>setOpen(false)}>Güvenlik</a><a href="/#discord" onClick={()=>setOpen(false)}>Discord Bot</a><Link to="/operations" onClick={()=>setOpen(false)}>Operations</Link><Link to="/chat" onClick={()=>setOpen(false)}>Xyrin AI</Link><Link to="/archive" onClick={()=>setOpen(false)}>Arşiv</Link><Link to="/missions" onClick={()=>setOpen(false)}>Misyon Merkezi</Link><Link to="/dashboard" className="nav-login" onClick={()=>setOpen(false)}>Kontrol Merkezi <ArrowUpRight size={15}/></Link></nav></header>}
 function Status(){
