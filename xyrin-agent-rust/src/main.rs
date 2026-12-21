@@ -8,7 +8,7 @@ use axum::{
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use serenity::{async_trait, all::{ActivityData, OnlineStatus}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
+use serenity::{async_trait, all::{ActivityData, OnlineStatus}, gateway::{ConnectionStage, ShardStageUpdateEvent}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
 use std::{collections::VecDeque, env, net::SocketAddr, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{Mutex, RwLock, Semaphore}};
@@ -192,6 +192,21 @@ impl EventHandler for DiscordHandler {
         info!("Discord Gateway connected; Xyrin Agent is online and ready to research the web");
     }
 
+    async fn resume(&self, _ctx: Context, _event: serenity::model::gateway::ResumedEvent) {
+        self.state.discord_gateway_connected.store(true, Ordering::Relaxed);
+        info!("Discord Gateway session resumed");
+    }
+
+    async fn shard_stage_update(&self, _ctx: Context, event: ShardStageUpdateEvent) {
+        let connected = matches!(event.new, ConnectionStage::Connected);
+        self.state.discord_gateway_connected.store(connected, Ordering::Relaxed);
+        if connected {
+            info!(shard = %event.shard_id, "Discord Gateway shard is connected");
+        } else {
+            warn!(shard = %event.shard_id, stage = %event.new, "Discord Gateway shard is not fully connected");
+        }
+    }
+
     async fn message(&self, ctx: Context, msg: Message) {
         if msg.author.bot {
             return;
@@ -278,19 +293,41 @@ async fn main() {
             let intents = GatewayIntents::GUILD_MESSAGES
                 | GatewayIntents::DIRECT_MESSAGES
                 | GatewayIntents::MESSAGE_CONTENT;
-            let gateway_status = gateway_state.discord_gateway_connected.clone();
-            let handler = DiscordHandler {
-                state: gateway_state,
-                bot_id: Arc::new(RwLock::new(None)),
-            };
-            match DiscordClient::builder(discord_token, intents).event_handler(handler).await {
-                Ok(mut client) => {
-                    if let Err(err) = client.start().await {
-                        error!(error = %err, "Discord Gateway disconnected");
+            let mut retry_delay = Duration::from_secs(2);
+
+            loop {
+                gateway_state.discord_gateway_connected.store(false, Ordering::Relaxed);
+                let handler = DiscordHandler {
+                    state: gateway_state.clone(),
+                    bot_id: Arc::new(RwLock::new(None)),
+                };
+
+                match DiscordClient::builder(discord_token.clone(), intents)
+                    .event_handler(handler)
+                    .await
+                {
+                    Ok(mut client) => {
+                        info!("Starting Discord Gateway client");
+                        if let Err(err) = client.start().await {
+                            error!(error = %err, "Discord Gateway client stopped; supervisor will retry");
+                        } else {
+                            warn!("Discord Gateway client exited; supervisor will retry");
+                        }
                     }
-                    gateway_status.store(false, Ordering::Relaxed);
+                    Err(err) => {
+                        error!(error = %err, "Discord Gateway client initialization failed; supervisor will retry");
+                    }
                 }
-                Err(err) => error!(error = %err, "Discord Gateway client initialization failed"),
+
+                let was_connected = gateway_state.discord_gateway_connected.swap(false, Ordering::Relaxed);
+                if was_connected {
+                    retry_delay = Duration::from_secs(2);
+                } else {
+                    retry_delay = std::cmp::min(retry_delay * 2, Duration::from_secs(60));
+                }
+
+                warn!(retry_seconds = retry_delay.as_secs(), "Restarting Discord Gateway connection after backoff");
+                tokio::time::sleep(retry_delay).await;
             }
         });
     } else {
