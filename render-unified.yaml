@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: xyrin-agent-core-5wk7
+    runtime: docker
+    repo: https://github.com/Aqsintehsil2025x-ai/Ai-bot2
+    branch: xyrin-agent-rust
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./xyrin-agent-rust/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: PUBLIC_WEB_ORIGIN
+        value: https://xyrin-agent-core-5wk7.onrender.com
