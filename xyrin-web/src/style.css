@@ -796,3 +796,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(prefers-reduced-motion:reduce){
  .composer-wrap,.mission-composer-box{transition:none!important}
 }
+
+
+/* NVIDIA NIM live model picker */
+.model-picker{display:flex;align-items:center;gap:8px;padding:6px 9px;border:1px solid rgba(173,130,255,.25);border-radius:10px;background:rgba(24,18,37,.88);color:#b9a7d6;font:600 10px/1.2 Manrope,sans-serif;letter-spacing:.08em}
+.model-picker select{max-width:min(34vw,260px);min-width:110px;border:0;outline:0;background:transparent;color:#eee7fa;font:500 11px/1.4 Manrope,sans-serif;cursor:pointer}
+.model-picker select option{background:#17121f;color:#eee7fa}
+.model-picker:focus-within{border-color:#a77bff;box-shadow:0 0 0 3px rgba(167,123,255,.1)}
+@media(max-width:680px){.chat-top-actions{flex-wrap:wrap;justify-content:flex-end}.model-picker{order:3;max-width:100%}.model-picker select{max-width:48vw}}
