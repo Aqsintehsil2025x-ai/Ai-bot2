@@ -57,9 +57,10 @@ export default function Operations() {
     if (nvidiaResult.status === "fulfilled" && nvidiaResult.value.ok) {
       const data = await nvidiaResult.value.json().catch(() => null);
       const models = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : [];
-      modelCount = models.length;
-      nvidia = modelCount > 0 ? "online" : "unknown";
-      addEvent(nvidia === "online" ? "success" : "info", "NVIDIA model kataloqu yoxlandı", modelCount + " model qaytarıldı");
+      const count = models.length;
+      modelCount = count;
+      nvidia = count > 0 ? "online" : "unknown";
+      addEvent(nvidia === "online" ? "success" : "info", "NVIDIA model kataloqu yoxlandı", count + " model qaytarıldı");
     } else {
       nvidia = "offline";
       addEvent("warning", "NVIDIA kataloqu əlçatan deyil", nvidiaResult.status === "fulfilled" ? "HTTP " + nvidiaResult.value.status : "Şəbəkə xətası");
