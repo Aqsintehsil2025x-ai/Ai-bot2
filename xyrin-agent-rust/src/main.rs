@@ -656,10 +656,29 @@ async fn web_search(state: &AppState, query: &str) -> Result<String, String> {
         "https://html.duckduckgo.com/html/",
         &[("q", query), ("kl", "wt-wt")],
     ).map_err(|e| e.to_string())?;
-    let response = state.http.get(url)
-        .header("User-Agent", "Mozilla/5.0 (compatible; XyrinAgent/1.0)")
-        .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.5")
-        .send().await.map_err(|e| e.to_string())?;
+    // Retry transient outbound connection failures once before reporting search as unavailable.
+    let mut response = None;
+    let mut last_error = None;
+    for attempt in 0..2 {
+        match state.http.get(url.clone())
+            .header("User-Agent", "Mozilla/5.0 (compatible; XyrinAgent/1.0)")
+            .header("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.5")
+            .send().await {
+            Ok(result) if result.status().is_server_error() || result.status() == StatusCode::TOO_MANY_REQUESTS => {
+                let status = result.status();
+                if attempt == 1 { return Err(format!("DuckDuckGo returned HTTP {} after retry", status)); }
+                last_error = Some(format!("DuckDuckGo returned HTTP {}", status));
+                tokio::time::sleep(Duration::from_millis(450)).await;
+            }
+            Ok(result) => { response = Some(result); break; }
+            Err(err) => {
+                last_error = Some(err.to_string());
+                if attempt == 1 { break; }
+                tokio::time::sleep(Duration::from_millis(450)).await;
+            }
+        }
+    }
+    let response = response.ok_or_else(|| last_error.unwrap_or_else(|| "DuckDuckGo request failed".to_string()))?;
     if !response.status().is_success() {
         return Err(format!("DuckDuckGo returned HTTP {}", response.status()));
     }
@@ -764,8 +783,29 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
         temperature: 0.35,
         stream: false,
     };
-    let response = state.http.post(&state.nvidia_base_url).bearer_auth(api_key).json(&request).send().await.map_err(|e| e.to_string())?;
-    if !response.status().is_success() { return Err(format!("NVIDIA NIM returned HTTP {}", response.status())); }
+    // Retry transient network/overload failures once. Never retry client-side 4xx errors.
+    let mut response = None;
+    let mut last_error = None;
+    for attempt in 0..2 {
+        match state.http.post(&state.nvidia_base_url).bearer_auth(api_key).json(&request).send().await {
+            Ok(result) if result.status().is_server_error() || result.status() == StatusCode::TOO_MANY_REQUESTS => {
+                let status = result.status();
+                if attempt == 1 { return Err(format!("NVIDIA NIM returned HTTP {} after retry", status)); }
+                last_error = Some(format!("NVIDIA NIM returned HTTP {}", status));
+                tokio::time::sleep(Duration::from_millis(650)).await;
+            }
+            Ok(result) if !result.status().is_success() => {
+                return Err(format!("NVIDIA NIM returned HTTP {}", result.status()));
+            }
+            Ok(result) => { response = Some(result); break; }
+            Err(err) => {
+                last_error = Some(err.to_string());
+                if attempt == 1 { break; }
+                tokio::time::sleep(Duration::from_millis(650)).await;
+            }
+        }
+    }
+    let response = response.ok_or_else(|| last_error.unwrap_or_else(|| "NVIDIA request failed".to_string()))?;
     let body: NvidiaResponse = response.json().await.map_err(|e| e.to_string())?;
     let text = body.choices.and_then(|mut c| c.drain(..).next()).and_then(|c| c.message).and_then(|m| m.content)
         .unwrap_or_default().trim().to_string();
