@@ -70,7 +70,7 @@ struct DispatchRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PublicChatRequest { prompt: String }
+struct PublicChatRequest { prompt: String, #[serde(default)] nvidia_model: Option<String> }
 
 #[derive(Debug, Serialize)]
 struct DispatchResponse {
@@ -142,6 +142,10 @@ struct NvidiaMessage {
     content: String,
 }
 
+#[derive(Deserialize)]
+struct NvidiaModelsResponse { data: Option<Vec<NvidiaModelInfo>> }
+#[derive(Deserialize)]
+struct NvidiaModelInfo { id: String }
 #[derive(Deserialize)]
 struct NvidiaResponse {
     choices: Option<Vec<NvidiaChoice>>,
@@ -219,7 +223,7 @@ impl EventHandler for DiscordHandler {
                 }
             };
             let enriched = enrich_prompt_with_web(&self.state, &prompt).await;
-            match ask_with_fallback(&self.state, &enriched, is_emperor).await {
+            match ask_with_fallback(&self.state, &enriched, is_emperor, None).await {
                 Ok((text, used_provider)) => {
                     if used_provider != *self.state.selected_provider.read().await {
                         info!(provider = used_provider.as_str(), "Automatic provider fallback succeeded");
@@ -297,6 +301,7 @@ async fn main() {
         .route("/healthz", get(health))
         .route("/v1/dispatch", post(dispatch))
         .route("/v1/public-chat", post(public_chat).options(public_chat_options))
+        .route("/v1/nvidia/models", get(nvidia_models))
         .layer(DefaultBodyLimit::max(16 * 1024))
         .with_state(state);
 
@@ -350,6 +355,27 @@ async fn health(State(state): State<AppState>) -> Response {
     response
 }
 
+async fn nvidia_models(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(api_key) = state.nvidia_api_key.as_deref() else {
+        return (StatusCode::PRECONDITION_FAILED, Json(json!({"ok":false,"error":"NVIDIA API key is not configured"}))).into_response();
+    };
+    let models_url = state.nvidia_base_url.trim_end_matches("/chat/completions").to_string() + "/models";
+    match state.http.get(models_url).bearer_auth(api_key).send().await {
+        Ok(response) if response.status().is_success() => match response.json::<NvidiaModelsResponse>().await {
+            Ok(body) => {
+                let models: Vec<String> = body.data.unwrap_or_default().into_iter().map(|m| m.id).filter(|id| !id.trim().is_empty()).collect();
+                Json(json!({"ok":true,"models":models,"default":state.nvidia_model})).into_response()
+            }
+            Err(_) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue response could not be parsed"}))).into_response(),
+        },
+        Ok(response) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":format!("NVIDIA catalogue returned HTTP {}", response.status())}))).into_response(),
+        Err(_) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue is temporarily unavailable"}))).into_response(),
+    }
+}
+
 async fn public_chat_options(headers: HeaderMap) -> Response {
     if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
         return StatusCode::FORBIDDEN.into_response();
@@ -386,7 +412,7 @@ async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(req
         Err(_) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AI capacity unavailable"),
     };
     let enriched = enrich_prompt_with_web(&state, prompt).await;
-    match ask_with_fallback(&state, &enriched, false).await {
+    match ask_with_fallback(&state, &enriched, false, request.nvidia_model.as_deref()).await {
         Ok((answer, used_provider)) => {
             let parallel = state.gemini_api_key.is_some() && state.nvidia_api_key.is_some();
             let model = if parallel {
@@ -459,7 +485,7 @@ async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(reques
                 Err(_) => return api_error(StatusCode::SERVICE_UNAVAILABLE, "AI capacity unavailable"),
             };
             let enriched = enrich_prompt_with_web(&state, prompt).await;
-            match ask_with_fallback(&state, &enriched, is_emperor).await {
+            match ask_with_fallback(&state, &enriched, is_emperor, None).await {
                 Ok((answer, used_provider)) => (answer, used_provider.as_str().to_string(), match used_provider {
                     Provider::Gemini => state.gemini_model.clone(),
                     Provider::Nvidia => state.nvidia_model.clone(),
@@ -484,7 +510,7 @@ fn provider_configured(state: &AppState, provider: Provider) -> bool {
     }
 }
 
-async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool) -> Result<(String, Provider), String> {
+async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvidia_model: Option<&str>) -> Result<(String, Provider), String> {
     let primary = *state.selected_provider.read().await;
 
     // Run both configured models concurrently with complementary responsibilities.
@@ -500,7 +526,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool) -> 
         );
         let (gemini_result, nvidia_result) = tokio::join!(
             ask_gemini(state, &gemini_task, is_emperor),
-            ask_nvidia(state, &nvidia_task, is_emperor)
+            ask_nvidia(state, &nvidia_task, is_emperor, nvidia_model)
         );
         match (gemini_result, nvidia_result) {
             (Ok(gemini), Ok(nvidia)) => {
@@ -533,7 +559,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool) -> 
 
     let primary_result = match primary {
         Provider::Gemini => ask_gemini(state, prompt, is_emperor).await,
-        Provider::Nvidia => ask_nvidia(state, prompt, is_emperor).await,
+        Provider::Nvidia => ask_nvidia(state, prompt, is_emperor, nvidia_model).await,
     };
 
     match primary_result {
@@ -699,10 +725,10 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
     Ok(text.chars().take(MAX_REPLY_CHARS).collect())
 }
 
-async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool) -> Result<String, String> {
+async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_override: Option<&str>) -> Result<String, String> {
     let api_key = state.nvidia_api_key.as_deref().ok_or_else(|| "NVIDIA API key missing".to_string())?;
     let request = NvidiaRequest {
-        model: state.nvidia_model.clone(),
+        model: model_override.filter(|model| !model.trim().is_empty()).unwrap_or(&state.nvidia_model).to_string(),
         messages: vec![
             NvidiaMessage { role: "system", content: system_prompt_for(is_emperor) },
             NvidiaMessage { role: "user", content: prompt.to_string() },
