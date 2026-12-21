@@ -388,8 +388,14 @@ async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(req
     let enriched = enrich_prompt_with_web(&state, prompt).await;
     match ask_with_fallback(&state, &enriched, false).await {
         Ok((answer, used_provider)) => {
-            let model = match used_provider { Provider::Gemini => state.gemini_model.clone(), Provider::Nvidia => state.nvidia_model.clone() };
-            let response = Json(DispatchResponse { ok: true, content: answer, provider: used_provider.as_str().to_string(), model }).into_response();
+            let parallel = state.gemini_api_key.is_some() && state.nvidia_api_key.is_some();
+            let model = if parallel {
+                format!("{} + {}", state.gemini_model, state.nvidia_model)
+            } else {
+                match used_provider { Provider::Gemini => state.gemini_model.clone(), Provider::Nvidia => state.nvidia_model.clone() }
+            };
+            let provider = if parallel { "gemini+nvidia".to_string() } else { used_provider.as_str().to_string() };
+            let response = Json(DispatchResponse { ok: true, content: answer, provider, model }).into_response();
             let mut response = response;
             response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
             response.headers_mut().insert("vary", "Origin".parse().unwrap());
