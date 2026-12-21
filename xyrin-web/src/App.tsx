@@ -5,7 +5,6 @@ import { ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, Check, ChevronRight, 
 
 const core = "https://xyrin-agent-core-5wk7.onrender.com/healthz";
 const discordBotInvite = "https://discord.com/oauth2/authorize?client_id=1584168907848163530&scope=bot%20applications.commands&permissions=0";
-const discordGatewayHealth = "https://xyrin-agent-discord.aqsin-tehsil2025x.workers.dev/health";
 function Nav(){const [open,setOpen]=useState(false);return <header className="nav"><Link to="/" className="brand"><span className="brand-mark">X</span><span>XYRIN<span className="muted"> / EMPIRE</span></span></Link><button className="mobile-menu" onClick={()=>setOpen(!open)} aria-label="Menüyü aç/kapat">{open?<X/>:<Menu/>}</button><nav className={open?"nav-links open":"nav-links"}><a href="/#capabilities" onClick={()=>setOpen(false)}>Yetenekler</a><a href="/#command-deck" onClick={()=>setOpen(false)}>Sistemler</a><a href="/#architecture" onClick={()=>setOpen(false)}>Mimari</a><a href="/#security" onClick={()=>setOpen(false)}>Güvenlik</a><a href="/#discord" onClick={()=>setOpen(false)}>Discord Bot</a><Link to="/operations" onClick={()=>setOpen(false)}>Operations</Link><Link to="/chat" onClick={()=>setOpen(false)}>Xyrin AI</Link><Link to="/archive" onClick={()=>setOpen(false)}>Arşiv</Link><Link to="/missions" onClick={()=>setOpen(false)}>Misyon Merkezi</Link><Link to="/dashboard" className="nav-login" onClick={()=>setOpen(false)}>Kontrol Merkezi <ArrowUpRight size={15}/></Link></nav></header>}
 function Status(){
  const [checking,setChecking]=useState(false);
@@ -16,19 +15,13 @@ function Status(){
   if(checking)return;
   setChecking(true);
   try{
-   const results=await Promise.allSettled([
-    fetch(core,{cache:"no-store",signal:AbortSignal.timeout(9000)}),
-    fetch(discordGatewayHealth,{cache:"no-store",signal:AbortSignal.timeout(9000)})
-   ]);
-   let coreOk=false,botOk=false;
-   if(results[0].status==="fulfilled"&&results[0].value.ok){
-    coreOk=true;
-    const data=await results[0].value.json().catch(()=>null);
-    botOk=data?.discord_gateway_connected===true;
-   }
-   const gatewayOk=results[1].status==="fulfilled"&&results[1].value.ok;
+   const response=await fetch(core,{cache:"no-store",signal:AbortSignal.timeout(9000)});
+   if(!response.ok)throw new Error("Core health check failed: "+response.status);
+   const data=await response.json().catch(()=>null);
+   const coreOk=data?.status==="online";
+   const botConnected=data?.discord_gateway_connected===true;
    setCoreState(coreOk?"online":"offline");
-   setBotState(coreOk&&botOk&&gatewayOk?"online":"offline");
+   setBotState(coreOk?(botConnected?"online":"offline"):"unknown");
   }catch{
    setCoreState("offline");setBotState("unknown");
   }finally{
@@ -74,7 +67,7 @@ function UniverseBackdrop({pulse}:{pulse:boolean}){
 }
 function UniverseTelemetry(){
  const [state,setState]=useState({core:"checking",discord:"checking",latency:null as number|null,checked:""});
- useEffect(()=>{let live=true;const check=async()=>{const start=performance.now();try{const [r,worker]=await Promise.all([fetch(core,{cache:"no-store",signal:AbortSignal.timeout(8000)}),fetch(discordGatewayHealth,{cache:"no-store",signal:AbortSignal.timeout(8000)}).catch(()=>null)]);const latency=Math.round(performance.now()-start);if(!r.ok)throw new Error("offline");const data=await r.json().catch(()=>({}));if(live)setState({core:"online",discord:data?.discord_gateway_connected===true&&Boolean(worker?.ok)?"online":"offline",latency,checked:new Date().toLocaleTimeString("tr-TR")});}catch{if(live)setState({core:"offline",discord:"unknown",latency:null,checked:new Date().toLocaleTimeString("tr-TR")});}};void check();const id=window.setInterval(check,30000);return()=>{live=false;window.clearInterval(id);};},[]);
+ useEffect(()=>{let live=true;const check=async()=>{const start=performance.now();try{const r=await fetch(core,{cache:"no-store",signal:AbortSignal.timeout(8000)});const latency=Math.round(performance.now()-start);if(!r.ok)throw new Error("offline");const data=await r.json().catch(()=>({}));if(live)setState({core:data?.status==="online"?"online":"offline",discord:data?.status==="online"?(data?.discord_gateway_connected===true?"online":"offline"):"unknown",latency,checked:new Date().toLocaleTimeString("tr-TR")});}catch{if(live)setState({core:"offline",discord:"unknown",latency:null,checked:new Date().toLocaleTimeString("tr-TR")});}};void check();const id=window.setInterval(check,30000);return()=>{live=false;window.clearInterval(id);};},[]);
  const dot=(v:string)=>v==="online"?"green":v==="offline"?"red":"";
  return <div className="universe-telemetry"><div className="telemetry-title"><RadioTower size={13}/> LIVE SYSTEM TELEMETRY <small>{state.checked?"UPDATED "+state.checked:"CONNECTING"}</small></div><div className="telemetry-metrics"><div><span>CORE</span><b><i className={dot(state.core)}/>{state.core.toUpperCase()}</b></div><div><span>DISCORD GATEWAY</span><b><i className={dot(state.discord)}/>{state.discord.toUpperCase()}</b></div><div><span>API LATENCY</span><b>{state.latency===null?"—":state.latency+" ms"}</b></div></div></div>;
 }
