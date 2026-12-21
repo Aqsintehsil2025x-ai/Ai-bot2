@@ -8,7 +8,7 @@ use axum::{
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use serenity::{async_trait, all::{ActivityData, OnlineStatus}, gateway::{ConnectionStage, ShardStageUpdateEvent}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
+use serenity::{async_trait, all::{ActivityData, OnlineStatus, ResumedEvent}, gateway::{ConnectionStage, ShardStageUpdateEvent}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
 use std::{collections::VecDeque, env, net::SocketAddr, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{Mutex, RwLock, Semaphore}};
@@ -192,7 +192,7 @@ impl EventHandler for DiscordHandler {
         info!("Discord Gateway connected; Xyrin Agent is online and ready to research the web");
     }
 
-    async fn resume(&self, _ctx: Context, _event: serenity::model::gateway::ResumedEvent) {
+    async fn resume(&self, _ctx: Context, _event: ResumedEvent) {
         self.state.discord_gateway_connected.store(true, Ordering::Relaxed);
         info!("Discord Gateway session resumed");
     }
