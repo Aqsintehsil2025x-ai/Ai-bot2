@@ -175,7 +175,7 @@ function AIChat(){
   <div className="chat-shell">
    <div className="chat-top">
     <div className="chat-identity"><div className="chat-avatar"><span>X</span><i/></div><div><b>XYRIN <em>AGENT</em></b><small><span className="pulse green"/> Akıllı araştırma ve sohbet sistemi</small></div></div>
-    <div className="chat-top-actions"><span className="chat-model-chip"><Sparkles size={13}/> GEMINI · NVIDIA</span><button className="chat-icon-button" onClick={clearChat} disabled={busy} title="Yeni sohbet" aria-label="Yeni sohbet"><Trash2 size={16}/></button></div>
+    <div className="chat-top-actions"><span className="chat-model-chip"><Sparkles size={13}/> DUAL AI · PARALLEL</span><button className="chat-icon-button" onClick={clearChat} disabled={busy} title="Yeni sohbet" aria-label="Yeni sohbet"><Trash2 size={16}/></button></div>
    </div>
    <div className="chat-context"><span><Zap size={13}/> CORE BAĞLANTISI</span><span>·</span><span>Türkçe</span><span>·</span><span>Web araştırması destekli</span></div>
    <div className="chat-messages" aria-live="polite">
