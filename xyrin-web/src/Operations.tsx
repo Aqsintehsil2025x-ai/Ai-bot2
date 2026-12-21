@@ -3,7 +3,6 @@ import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, BrainCircuit, Chec
 import "./operations.css";
 
 const CORE = "https://xyrin-agent-core-5wk7.onrender.com";
-const DISCORD = "https://xyrin-agent-discord.aqsin-tehsil2025x.workers.dev/health";
 type Health = "checking" | "online" | "offline" | "unknown";
 type EventItem = { id: number; time: string; kind: "success" | "warning" | "info"; title: string; detail: string };
 type Snapshot = { core: Health; discord: Health; nvidia: Health; latency: number | null; modelCount: number | null; checked: string };
@@ -31,9 +30,8 @@ export default function Operations() {
     inFlight.current = true;
     setBusy(true);
     const start = performance.now();
-    const [coreResult, discordResult, nvidiaResult] = await Promise.allSettled([
+    const [coreResult, nvidiaResult] = await Promise.allSettled([
       fetch(CORE + "/healthz", { cache: "no-store", signal: AbortSignal.timeout(9000) }),
-      fetch(DISCORD, { cache: "no-store", signal: AbortSignal.timeout(9000) }),
       fetch(CORE + "/v1/nvidia/models", { cache: "no-store", signal: AbortSignal.timeout(12000) })
     ]);
     const latency = Math.round(performance.now() - start);
@@ -41,18 +39,16 @@ export default function Operations() {
     if (coreResult.status === "fulfilled" && coreResult.value.ok) {
       core = "online";
       const payload = await coreResult.value.json().catch(() => null);
-      if (payload?.discord_gateway_connected === true) discord = "online";
-      addEvent("success", "Core yanıt verdi", "GET /healthz · HTTP " + coreResult.value.status);
+      discord = payload?.status === "online" ? (payload?.discord_gateway_connected === true ? "online" : "offline") : "unknown";
+      addEvent("success", "Core yanıt verdi", "GET /healthz · HTTP " + coreResult.value.status + " · Discord Gateway " + stateLabel(discord));
     } else {
       addEvent("warning", "Core yoxlaması uğursuz oldu", coreResult.status === "fulfilled" ? "HTTP " + coreResult.value.status : "Bağlantı və ya timeout xətası");
     }
-    if (discordResult.status === "fulfilled" && discordResult.value.ok) {
-      const data = await discordResult.value.json().catch(() => null);
-      discord = data?.connected === true || data?.discord_gateway_connected === true || data?.status === "online" ? "online" : discord === "online" ? "online" : "unknown";
-      addEvent(discord === "online" ? "success" : "info", "Discord gateway yoxlandı", "Worker health endpoint cavab verdi; gateway vəziyyəti " + stateLabel(discord));
+    if (coreResult.status === "fulfilled" && coreResult.value.ok) {
+      addEvent(discord === "online" ? "success" : discord === "offline" ? "warning" : "info", "Discord Gateway statusu", "Core /healthz → " + stateLabel(discord));
     } else {
-      discord = "offline";
-      addEvent("warning", "Discord Worker cavab vermədi", "Health endpoint əlçatan deyil");
+      discord = "unknown";
+      addEvent("info", "Discord Gateway statusu", "Core əlçatan olmadığı üçün vəziyyət müəyyən edilmədi");
     }
     if (nvidiaResult.status === "fulfilled" && nvidiaResult.value.ok) {
       const data = await nvidiaResult.value.json().catch(() => null);
@@ -74,7 +70,7 @@ export default function Operations() {
   const visibleEvents = useMemo(() => events.filter(e => (e.title + " " + e.detail).toLowerCase().includes(filter.toLowerCase())), [events, filter]);
   const nodes = [
     { id: "core", name: "XYRIN CORE", sub: "Render · Rust API", state: snapshot.core, icon: Cpu, x: 50, y: 49 },
-    { id: "discord", name: "DISCORD GATEWAY", sub: "Cloudflare Worker", state: snapshot.discord, icon: RadioTower, x: 17, y: 23 },
+    { id: "discord", name: "DISCORD GATEWAY", sub: "Core · Serenity Gateway", state: snapshot.discord, icon: RadioTower, x: 17, y: 23 },
     { id: "nvidia", name: "NVIDIA NIM", sub: snapshot.modelCount === null ? "Model catalogue" : snapshot.modelCount + " models listed", state: snapshot.nvidia, icon: Zap, x: 83, y: 23 },
     { id: "gemini", name: "GEMINI", sub: "Server-side provider", state: "unknown" as Health, icon: Sparkles, x: 83, y: 76 },
     { id: "archive", name: "KNOWLEDGE ARCHIVE", sub: "Browser-local storage", state: "unknown" as Health, icon: Database, x: 17, y: 76 }
@@ -108,7 +104,7 @@ export default function Operations() {
           </button>; })}
           <div className="op-map-caption">TOPOLOGY VIEW · SERVICE STATES ARE LIVE WHERE CHECKS EXIST</div>
         </div>
-        <aside className="op-node-detail"><div className="op-eyebrow">SELECTED NODE</div><h3>{selectedNode.name}</h3><p>{selectedNode.sub}</p><div className="op-detail-state"><Dot state={selectedNode.state}/>{stateLabel(selectedNode.state)}</div><div className="op-detail-note">{selectedNode.id === "gemini" ? "Gemini credentials are kept server-side. This browser does not inspect or expose provider secrets." : selectedNode.id === "archive" ? "Archive entries are stored in this browser only; they are not a shared database." : selectedNode.id === "nvidia" ? "The catalogue endpoint is checked without exposing the NVIDIA API key." : "This state is based on an actual HTTP health check from this page."}</div><a href={selectedNode.id === "discord" ? "https://xyrin-agent-discord.aqsin-tehsil2025x.workers.dev/health" : CORE + "/healthz"} target="_blank" rel="noreferrer">Open health endpoint <ArrowUpRight size={13}/></a></aside>
+        <aside className="op-node-detail"><div className="op-eyebrow">SELECTED NODE</div><h3>{selectedNode.name}</h3><p>{selectedNode.sub}</p><div className="op-detail-state"><Dot state={selectedNode.state}/>{stateLabel(selectedNode.state)}</div><div className="op-detail-note">{selectedNode.id === "gemini" ? "Gemini credentials are kept server-side. This browser does not inspect or expose provider secrets." : selectedNode.id === "archive" ? "Archive entries are stored in this browser only; they are not a shared database." : selectedNode.id === "nvidia" ? "The catalogue endpoint is checked without exposing the NVIDIA API key." : "Discord state comes from the Core's live Serenity Gateway connection flag; Worker HTTP availability is not used as a proxy."}</div><a href={CORE + "/healthz"} target="_blank" rel="noreferrer">Open health endpoint <ArrowUpRight size={13}/></a></aside>
       </div>
     </section>
 
