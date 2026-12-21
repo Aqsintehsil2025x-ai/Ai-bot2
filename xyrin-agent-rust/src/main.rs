@@ -302,7 +302,6 @@ async fn main() {
         .not_found_service(ServeFile::new("/app/web/index.html"));
 
     let app = Router::new()
-        .route("/", get(root))
         .route("/healthz", get(health))
         .route("/v1/dispatch", post(dispatch))
         .route("/v1/public-chat", post(public_chat).options(public_chat_options))
