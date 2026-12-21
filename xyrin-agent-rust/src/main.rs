@@ -359,23 +359,28 @@ async fn nvidia_models(State(state): State<AppState>, headers: HeaderMap) -> Res
     if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(api_key) = state.nvidia_api_key.as_deref() else {
-        return (StatusCode::PRECONDITION_FAILED, Json(json!({"ok":false,"error":"NVIDIA API key is not configured"}))).into_response();
+    let result = if let Some(api_key) = state.nvidia_api_key.as_deref() {
+        let models_url = state.nvidia_base_url.trim_end_matches("/chat/completions").to_string() + "/models";
+        match state.http.get(models_url).bearer_auth(api_key).send().await {
+            Ok(response) if response.status().is_success() => match response.json::<NvidiaModelsResponse>().await {
+                Ok(body) => {
+                    let models: Vec<String> = body.data.unwrap_or_default().into_iter().map(|m| m.id).filter(|id| !id.trim().is_empty()).collect();
+                    Json(json!({"ok":true,"models":models,"default":state.nvidia_model})).into_response()
+                }
+                Err(_) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue response could not be parsed"}))).into_response(),
+            },
+            Ok(response) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":format!("NVIDIA catalogue returned HTTP {}", response.status())}))).into_response(),
+            Err(_) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue is temporarily unavailable"}))).into_response(),
+        }
+    } else {
+        (StatusCode::PRECONDITION_FAILED, Json(json!({"ok":false,"error":"NVIDIA API key is not configured"}))).into_response()
     };
-    let models_url = state.nvidia_base_url.trim_end_matches("/chat/completions").to_string() + "/models";
-    match state.http.get(models_url).bearer_auth(api_key).send().await {
-        Ok(response) if response.status().is_success() => match response.json::<NvidiaModelsResponse>().await {
-            Ok(body) => {
-                let models: Vec<String> = body.data.unwrap_or_default().into_iter().map(|m| m.id).filter(|id| !id.trim().is_empty()).collect();
-                Json(json!({"ok":true,"models":models,"default":state.nvidia_model})).into_response()
-            }
-            Err(_) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue response could not be parsed"}))).into_response(),
-        },
-        Ok(response) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":format!("NVIDIA catalogue returned HTTP {}", response.status())}))).into_response(),
-        Err(_) => (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue is temporarily unavailable"}))).into_response(),
-    }
+    let mut response = result;
+    response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
+    response.headers_mut().insert("vary", "Origin".parse().unwrap());
+    response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
+    response
 }
-
 async fn public_chat_options(headers: HeaderMap) -> Response {
     if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
         return StatusCode::FORBIDDEN.into_response();
@@ -392,6 +397,11 @@ async fn public_chat_options(headers: HeaderMap) -> Response {
 async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(request): Json<PublicChatRequest>) -> Response {
     if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
         return api_error(StatusCode::FORBIDDEN, "Origin not allowed");
+    }
+    if let Some(model) = request.nvidia_model.as_deref() {
+        if model.len() > 160 || model.is_empty() || !model.chars().all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c)) {
+            return api_error(StatusCode::BAD_REQUEST, "Invalid NVIDIA model identifier");
+        }
     }
     let prompt = request.prompt.trim();
     if prompt.is_empty() { return api_error(StatusCode::BAD_REQUEST, "Mesaj boş ola bilməz."); }
@@ -416,9 +426,9 @@ async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(req
         Ok((answer, used_provider)) => {
             let parallel = state.gemini_api_key.is_some() && state.nvidia_api_key.is_some();
             let model = if parallel {
-                format!("{} + {}", state.gemini_model, state.nvidia_model)
+                format!("{} + {}", state.gemini_model, request.nvidia_model.as_deref().unwrap_or(&state.nvidia_model))
             } else {
-                match used_provider { Provider::Gemini => state.gemini_model.clone(), Provider::Nvidia => state.nvidia_model.clone() }
+                match used_provider { Provider::Gemini => state.gemini_model.clone(), Provider::Nvidia => request.nvidia_model.clone().unwrap_or_else(|| state.nvidia_model.clone()) }
             };
             let provider = if parallel { "gemini+nvidia".to_string() } else { used_provider.as_str().to_string() };
             let response = Json(DispatchResponse { ok: true, content: answer, provider, model }).into_response();
