@@ -159,7 +159,8 @@ function AIChat(){
  const [nvidiaModels,setNvidiaModels]=useState<string[]>([]);
  const [nvidiaModel,setNvidiaModel]=useState("");
  const [modelsLoading,setModelsLoading]=useState(true);
- useEffect(()=>{let active=true;fetch("https://xyrin-agent-core-5wk7.onrender.com/v1/nvidia/models",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{if(!active)return;const models=Array.isArray(data.models)?data.models.filter((x:unknown)=>typeof x==="string"):[];setNvidiaModels(models);setNvidiaModel((current:string)=>current||data.default||models[0]||"");}).catch(()=>{if(active)setNvidiaModels([]);}).finally(()=>{if(active)setModelsLoading(false);});return()=>{active=false;}},[]);
+ const [modelsError,setModelsError]=useState("");
+ useEffect(()=>{let active=true;fetch("https://xyrin-agent-core-5wk7.onrender.com/v1/nvidia/models",{cache:"no-store"}).then(async r=>{const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof data.error==="string"?data.error:`HTTP ${r.status}`);return data;}).then(data=>{if(!active)return;const models=Array.isArray(data.models)?data.models.filter((x:unknown)=>typeof x==="string"):[];setNvidiaModels(models);setNvidiaModel((current:string)=>current||data.default||models[0]||"");if(!models.length)setModelsError("NVIDIA API model döndürmedi");}).catch(error=>{if(active){setNvidiaModels([]);setModelsError(error instanceof Error?error.message:"Bağlantı hatası");}}).finally(()=>{if(active)setModelsLoading(false);});return()=>{active=false;}},[]);
  const [copied,setCopied]=useState<number|null>(null);
  const bottomRef=useRef<HTMLDivElement|null>(null);
  const inputRef=useRef<HTMLTextAreaElement|null>(null);
@@ -179,7 +180,7 @@ function AIChat(){
   <div className="chat-shell">
    <div className="chat-top">
     <div className="chat-identity"><div className="chat-avatar"><span>X</span><i/></div><div><b>XYRIN <em>AGENT</em></b><small><span className="pulse green"/> Akıllı araştırma ve sohbet sistemi</small></div></div>
-    <div className="chat-top-actions"><span className="chat-model-chip"><Sparkles size={13}/> DUAL AI · PARALLEL</span><label className="model-picker"><span>NVIDIA</span><select aria-label="NVIDIA modelini seç" value={nvidiaModel} onChange={e=>setNvidiaModel(e.target.value)} disabled={modelsLoading||!nvidiaModels.length||busy}><option value="">{modelsLoading?"Modeller yükleniyor":"Model listesi kullanılamıyor"}</option>{nvidiaModels.map(model=><option key={model} value={model}>{model}</option>)}</select></label><button className="chat-icon-button" onClick={clearChat} disabled={busy} title="Yeni sohbet" aria-label="Yeni sohbet"><Trash2 size={16}/></button></div>
+    <div className="chat-top-actions"><span className="chat-model-chip"><Sparkles size={13}/> DUAL AI · PARALLEL</span><label className="model-picker"><span>NVIDIA</span><select aria-label="NVIDIA modelini seç" value={nvidiaModel} onChange={e=>setNvidiaModel(e.target.value)} disabled={modelsLoading||!nvidiaModels.length||busy}><option value="">{modelsLoading?"Modeller yükleniyor":modelsError?`Liste hatası: ${modelsError}`:"Model bulunamadı"}</option>{nvidiaModels.map(model=><option key={model} value={model}>{model}</option>)}</select></label><button className="chat-icon-button" onClick={clearChat} disabled={busy} title="Yeni sohbet" aria-label="Yeni sohbet"><Trash2 size={16}/></button></div>
    </div>
    <div className="chat-context"><span><Zap size={13}/> CORE BAĞLANTISI</span><span>·</span><span>Türkçe</span><span>·</span><span>Web araştırması destekli</span></div>
    <div className="chat-messages" aria-live="polite">
