@@ -8,7 +8,7 @@ type EventItem = { id: number; time: string; kind: "success" | "warning" | "info
 type Snapshot = { core: Health; discord: Health; nvidia: Health; latency: number | null; modelCount: number | null; checked: string };
 
 function stateLabel(value: Health) {
-  return value === "online" ? "ONLINE" : value === "offline" ? "OFFLINE" : value === "checking" ? "CHECKING" : "NOT VERIFIED";
+  return value === "online" ? "ONLINE" : value === "offline" ? "OFFLINE" : value === "checking" ? "CHECKING / WAKING" : "NOT VERIFIED";
 }
 function Dot({ state }: { state: Health }) {
   return <i className={"op-dot " + state} />;
@@ -30,43 +30,43 @@ export default function Operations() {
     inFlight.current = true;
     setBusy(true);
     const start = performance.now();
-    const [coreResult, nvidiaResult] = await Promise.allSettled([
-      fetch(CORE + "/healthz", { cache: "no-store", signal: AbortSignal.timeout(9000) }),
-      fetch(CORE + "/v1/nvidia/models", { cache: "no-store", signal: AbortSignal.timeout(12000) })
-    ]);
+    // A free Render instance can take about a minute to wake. Give /healthz
+    // enough time and never label a cold-start timeout as a confirmed outage.
+    const coreResult = await Promise.allSettled([
+      fetch(CORE + "/healthz", { cache: "no-store", signal: AbortSignal.timeout(75000) })
+    ]).then(results => results[0]);
     const latency = Math.round(performance.now() - start);
-    let core: Health = "offline", discord: Health = "offline", nvidia: Health = "unknown", modelCount: number | null = null;
+    let core: Health = "unknown", discord: Health = "unknown", nvidia: Health = "unknown", modelCount: number | null = null;
     if (coreResult.status === "fulfilled" && coreResult.value.ok) {
       core = "online";
       const payload = await coreResult.value.json().catch(() => null);
       discord = payload?.status === "online" ? (payload?.discord_gateway_connected === true ? "online" : "offline") : "unknown";
       addEvent("success", "Core yanıt verdi", "GET /healthz · HTTP " + coreResult.value.status + " · Discord Gateway " + stateLabel(discord));
-    } else {
-      addEvent("warning", "Core yoxlaması uğursuz oldu", coreResult.status === "fulfilled" ? "HTTP " + coreResult.value.status : "Bağlantı və ya timeout xətası");
-    }
-    if (coreResult.status === "fulfilled" && coreResult.value.ok) {
       addEvent(discord === "online" ? "success" : discord === "offline" ? "warning" : "info", "Discord Gateway statusu", "Core /healthz → " + stateLabel(discord));
+      const nvidiaResult = await Promise.allSettled([
+        fetch(CORE + "/v1/nvidia/models", { cache: "no-store", signal: AbortSignal.timeout(15000) })
+      ]).then(results => results[0]);
+      if (nvidiaResult.status === "fulfilled" && nvidiaResult.value.ok) {
+        const data = await nvidiaResult.value.json().catch(() => null);
+        const models = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : [];
+        modelCount = models.length;
+        nvidia = models.length > 0 ? "online" : "unknown";
+        addEvent(nvidia === "online" ? "success" : "info", "NVIDIA model kataloqu yoxlandı", models.length + " model qaytarıldı");
+      } else {
+        nvidia = "unknown";
+        addEvent("info", "NVIDIA kataloqu hələ yoxlanılmadı", "Core cavab verdi, amma model kataloqu hazır deyil");
+      }
     } else {
-      discord = "unknown";
-      addEvent("info", "Discord Gateway statusu", "Core əlçatan olmadığı üçün vəziyyət müəyyən edilmədi");
-    }
-    if (nvidiaResult.status === "fulfilled" && nvidiaResult.value.ok) {
-      const data = await nvidiaResult.value.json().catch(() => null);
-      const models = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : [];
-      const count = models.length;
-      modelCount = count;
-      nvidia = count > 0 ? "online" : "unknown";
-      addEvent(nvidia === "online" ? "success" : "info", "NVIDIA model kataloqu yoxlandı", count + " model qaytarıldı");
-    } else {
-      nvidia = "offline";
-      addEvent("warning", "NVIDIA kataloqu əlçatan deyil", nvidiaResult.status === "fulfilled" ? "HTTP " + nvidiaResult.value.status : "Şəbəkə xətası");
+      const reason = coreResult.status === "fulfilled" ? "HTTP " + coreResult.value.status : "Bağlantı / cold-start timeout";
+      addEvent("info", "Core hələ cavab vermir", reason + " · Növbəti yoxlamada yenidən cəhd ediləcək");
+      addEvent("info", "Discord Gateway statusu", "Core cavab vermədiyi üçün Gateway statusu hələ təsdiqlənməyib");
     }
     setSnapshot({ core, discord, nvidia, latency, modelCount, checked: new Date().toLocaleTimeString("tr-TR") });
     setBusy(false);
     inFlight.current = false;
   }, [addEvent]);
 
-  useEffect(() => { void refresh(); const id = window.setInterval(() => void refresh(), 45000); return () => window.clearInterval(id); }, [refresh]);
+  useEffect(() => { void refresh(); const id = window.setInterval(() => void refresh(), 15000); return () => window.clearInterval(id); }, [refresh]);
   const visibleEvents = useMemo(() => events.filter(e => (e.title + " " + e.detail).toLowerCase().includes(filter.toLowerCase())), [events, filter]);
   const nodes = [
     { id: "core", name: "XYRIN CORE", sub: "Render · Rust API", state: snapshot.core, icon: Cpu, x: 50, y: 49 },
