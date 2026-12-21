@@ -262,7 +262,7 @@ async fn main() {
             .timeout(Duration::from_secs(45))
             .build()
             .expect("HTTP client initialization failed"),
-        ai_slots: Arc::new(Semaphore::new(3)),
+        ai_slots: Arc::new(Semaphore::new(6)),
         discord_gateway_connected: Arc::new(AtomicBool::new(false)),
         public_chat_requests: Arc::new(Mutex::new(VecDeque::new())),
     };
@@ -480,6 +480,46 @@ fn provider_configured(state: &AppState, provider: Provider) -> bool {
 
 async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool) -> Result<(String, Provider), String> {
     let primary = *state.selected_provider.read().await;
+
+    // Run both configured models concurrently with complementary responsibilities.
+    // This avoids serial provider latency and gives the user two independent work streams.
+    if state.gemini_api_key.is_some() && state.nvidia_api_key.is_some() {
+        let gemini_task = format!(
+            "PARALEL AJAN A — ANA ÇÖZÜM: Kullanıcının isteğini doğrudan çöz. En net, uygulanabilir ve eksiksiz ana yanıtı üret.\n\nGÖREV:\n{}",
+            prompt
+        );
+        let nvidia_task = format!(
+            "PARALEL AJAN B — BAĞIMSIZ ANALİZ: Aynı görevi Gemini'den bağımsız ele al. Özellikle alternatif yaklaşım, eksik noktalar, doğruluk kontrolü ve önemli riskleri incele. Ana yanıtı tekrar etme; tamamlayıcı sonuç üret.\n\nGÖREV:\n{}",
+            prompt
+        );
+        let (gemini_result, nvidia_result) = tokio::join!(
+            ask_gemini(state, &gemini_task, is_emperor),
+            ask_nvidia(state, &nvidia_task, is_emperor)
+        );
+        match (gemini_result, nvidia_result) {
+            (Ok(gemini), Ok(nvidia)) => {
+                let gemini: String = gemini.chars().take(2_900).collect();
+                let nvidia: String = nvidia.chars().take(2_900).collect();
+                let combined = format!(
+                    "## Gemini — Ana çözüm\n{}\n\n## NVIDIA — Paralel analiz ve kontrol\n{}",
+                    gemini, nvidia
+                );
+                info!("Gemini and NVIDIA completed their tasks concurrently");
+                return Ok((combined.chars().take(MAX_REPLY_CHARS).collect(), primary));
+            }
+            (Ok(answer), Err(err)) => {
+                warn!(error = %err, "NVIDIA parallel worker failed; using Gemini result");
+                return Ok((answer, Provider::Gemini));
+            }
+            (Err(err), Ok(answer)) => {
+                warn!(error = %err, "Gemini parallel worker failed; using NVIDIA result");
+                return Ok((answer, Provider::Nvidia));
+            }
+            (Err(gemini_err), Err(nvidia_err)) => {
+                warn!(gemini = %gemini_err, nvidia = %nvidia_err, "Both parallel workers failed; falling back to sequential provider retry");
+            }
+        }
+    }
     let secondary = match primary {
         Provider::Gemini => Provider::Nvidia,
         Provider::Nvidia => Provider::Gemini,
@@ -641,7 +681,7 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
     let request = GeminiRequest {
         system_instruction: GeminiContent { role: None, parts: vec![GeminiPart { text: system_prompt_for(is_emperor) }] },
         contents: vec![GeminiContent { role: Some("user"), parts: vec![GeminiPart { text: prompt.to_string() }] }],
-        generation_config: GenerationConfig { max_output_tokens: 1_200, temperature: 0.4 },
+        generation_config: GenerationConfig { max_output_tokens: 900, temperature: 0.35 },
     };
     let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent", state.gemini_model);
     let response = state.http.post(url).header("x-goog-api-key", api_key).json(&request).send().await.map_err(|e| e.to_string())?;
@@ -661,8 +701,8 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
             NvidiaMessage { role: "system", content: system_prompt_for(is_emperor) },
             NvidiaMessage { role: "user", content: prompt.to_string() },
         ],
-        max_tokens: 1_200,
-        temperature: 0.4,
+        max_tokens: 900,
+        temperature: 0.35,
         stream: false,
     };
     let response = state.http.post(&state.nvidia_base_url).bearer_auth(api_key).json(&request).send().await.map_err(|e| e.to_string())?;
