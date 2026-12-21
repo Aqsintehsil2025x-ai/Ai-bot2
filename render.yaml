@@ -1,30 +1,15 @@
 services:
   - type: web
-    name: xyrin-agent-core
-    runtime: rust
+    name: xyrin-agent-core-5wk7
+    runtime: docker
+    repo: https://github.com/Aqsintehsil2025x-ai/Ai-bot2
+    branch: xyrin-agent-rust
     region: frankfurt
     plan: free
-    rootDir: xyrin-agent-rust
-    buildCommand: cargo build --release
-    startCommand: ./target/release/xyrin-agent-rust
+    dockerfilePath: ./xyrin-agent-rust/Dockerfile
+    dockerContext: .
     healthCheckPath: /healthz
     autoDeployTrigger: commit
     envVars:
-      - key: RUST_LOG
-        value: info
-      - key: XYRIN_API_TOKEN
-        sync: false
-      - key: DISCORD_BOT_TOKEN
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
-      - key: NVIDIA_API_KEY
-        sync: false
-      - key: NVIDIA_MODEL
-        value: meta/llama-3.3-70b-instruct
-      - key: NVIDIA_BASE_URL
-        value: https://integrate.api.nvidia.com/v1/chat/completions
-      - key: AI_PROVIDER
-        value: gemini
+      - key: PUBLIC_WEB_ORIGIN
+        value: https://xyrin-agent-core-5wk7.onrender.com
