@@ -156,6 +156,10 @@ function AIChat(){
  const [prompt,setPrompt]=useState("");
  const [messages,setMessages]=useState<Array<{role:"user"|"assistant";content:string;meta?:string;error?:boolean}>>([{role:"assistant",content:"Merhaba. Ben Xyrin Agent. Araştırma, analiz, yazılım ve teknik konularda birlikte çalışabiliriz. Nereden başlayalım?"}]);
  const [busy,setBusy]=useState(false);
+ const [nvidiaModels,setNvidiaModels]=useState<string[]>([]);
+ const [nvidiaModel,setNvidiaModel]=useState("");
+ const [modelsLoading,setModelsLoading]=useState(true);
+ useEffect(()=>{let active=true;fetch("https://xyrin-agent-core-5wk7.onrender.com/v1/nvidia/models",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{if(!active)return;const models=Array.isArray(data.models)?data.models.filter((x:unknown)=>typeof x==="string"):[];setNvidiaModels(models);setNvidiaModel((current:string)=>current||data.default||models[0]||"");}).catch(()=>{if(active)setNvidiaModels([]);}).finally(()=>{if(active)setModelsLoading(false);});return()=>{active=false;}},[]);
  const [copied,setCopied]=useState<number|null>(null);
  const bottomRef=useRef<HTMLDivElement|null>(null);
  const inputRef=useRef<HTMLTextAreaElement|null>(null);
@@ -164,7 +168,7 @@ function AIChat(){
  async function send(e?:FormEvent, override?:string){
   e?.preventDefault();const value=(override??prompt).trim();if(!value||busy||value.length>2000)return;
   setPrompt("");setMessages(prev=>[...prev,{role:"user",content:value}]);setBusy(true);
-  try{const response=await fetch("https://xyrin-agent-core-5wk7.onrender.com/v1/public-chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:value}),signal:AbortSignal.timeout(55000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"Core şu anda yanıt veremiyor.");const answer=data.content??data.answer??data.response??data.message;if(typeof answer!=="string"||!answer.trim())throw new Error("Core boş yanıt döndürdü. Biraz sonra tekrar dene.");setMessages(prev=>[...prev,{role:"assistant",content:answer,meta:[data.provider||"AI",data.model||data.model_name].filter(Boolean).join(" · ")}]);}
+  try{const response=await fetch("https://xyrin-agent-core-5wk7.onrender.com/v1/public-chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:value,nvidia_model:nvidiaModel||undefined}),signal:AbortSignal.timeout(55000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"Core şu anda yanıt veremiyor.");const answer=data.content??data.answer??data.response??data.message;if(typeof answer!=="string"||!answer.trim())throw new Error("Core boş yanıt döndürdü. Biraz sonra tekrar dene.");setMessages(prev=>[...prev,{role:"assistant",content:answer,meta:[data.provider||"AI",data.model||data.model_name].filter(Boolean).join(" · ")}]);}
   catch(error){const message=error instanceof DOMException&&error.name==="TimeoutError"?"İstek zaman aşımına uğradı. Core ilk istekte uyanıyor olabilir; tekrar dene.":error instanceof Error?error.message:"Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";setMessages(prev=>[...prev,{role:"assistant",content:message,error:true}]);}
   finally{setBusy(false);inputRef.current?.focus();}
  }
@@ -175,7 +179,7 @@ function AIChat(){
   <div className="chat-shell">
    <div className="chat-top">
     <div className="chat-identity"><div className="chat-avatar"><span>X</span><i/></div><div><b>XYRIN <em>AGENT</em></b><small><span className="pulse green"/> Akıllı araştırma ve sohbet sistemi</small></div></div>
-    <div className="chat-top-actions"><span className="chat-model-chip"><Sparkles size={13}/> DUAL AI · PARALLEL</span><button className="chat-icon-button" onClick={clearChat} disabled={busy} title="Yeni sohbet" aria-label="Yeni sohbet"><Trash2 size={16}/></button></div>
+    <div className="chat-top-actions"><span className="chat-model-chip"><Sparkles size={13}/> DUAL AI · PARALLEL</span><label className="model-picker"><span>NVIDIA</span><select aria-label="NVIDIA modelini seç" value={nvidiaModel} onChange={e=>setNvidiaModel(e.target.value)} disabled={modelsLoading||!nvidiaModels.length||busy}><option value="">{modelsLoading?"Modeller yükleniyor":"Model listesi kullanılamıyor"}</option>{nvidiaModels.map(model=><option key={model} value={model}>{model}</option>)}</select></label><button className="chat-icon-button" onClick={clearChat} disabled={busy} title="Yeni sohbet" aria-label="Yeni sohbet"><Trash2 size={16}/></button></div>
    </div>
    <div className="chat-context"><span><Zap size={13}/> CORE BAĞLANTISI</span><span>·</span><span>Türkçe</span><span>·</span><span>Web araştırması destekli</span></div>
    <div className="chat-messages" aria-live="polite">
