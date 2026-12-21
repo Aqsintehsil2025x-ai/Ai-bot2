@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, BrainCircuit, CheckCircle2, CircleDot, Cpu, Database, Globe2, Network, RadioTower, Radar, RefreshCw, Search, ShieldCheck, Sparkles, Workflow, Zap } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, BrainCircuit, CheckCircle2, CircleDot, Cpu, Database, Globe2, RadioTower, RefreshCw, Search, ShieldCheck, Sparkles, Workflow, Zap } from "lucide-react";
 import "./operations.css";
 
 const CORE = "https://xyrin-agent-core-5wk7.onrender.com";
@@ -19,6 +19,7 @@ export default function Operations() {
   const [snapshot, setSnapshot] = useState<Snapshot>({ core: "checking", discord: "checking", nvidia: "unknown", latency: null, modelCount: null, checked: "" });
   const [events, setEvents] = useState<EventItem[]>([]);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const [selected, setSelected] = useState("core");
   const [filter, setFilter] = useState("");
   const addEvent = useCallback((kind: EventItem["kind"], title: string, detail: string) => {
@@ -26,7 +27,8 @@ export default function Operations() {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     const start = performance.now();
     const [coreResult, discordResult, nvidiaResult] = await Promise.allSettled([
@@ -64,7 +66,8 @@ export default function Operations() {
     }
     setSnapshot({ core, discord, nvidia, latency, modelCount, checked: new Date().toLocaleTimeString("tr-TR") });
     setBusy(false);
-  }, [addEvent, busy]);
+    inFlight.current = false;
+  }, [addEvent]);
 
   useEffect(() => { void refresh(); const id = window.setInterval(() => void refresh(), 45000); return () => window.clearInterval(id); }, [refresh]);
   const visibleEvents = useMemo(() => events.filter(e => (e.title + " " + e.detail).toLowerCase().includes(filter.toLowerCase())), [events, filter]);
