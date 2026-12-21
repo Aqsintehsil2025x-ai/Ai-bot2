@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertCircle, ArrowDownRight, ArrowUpRight, BrainCircuit, CheckCircle2, CircleDot, Cpu, Database, Globe2, RadioTower, RefreshCw, Search, ShieldCheck, Sparkles, Workflow, Zap } from "lucide-react";
 import "./operations.css";
 
-const CORE = "https://xyrin-agent-core-5wk7.onrender.com";
+const CORE = window.location.hostname === "xyrin-empire-web.onrender.com" ? "https://xyrin-agent-core-5wk7.onrender.com" : "";
 type Health = "checking" | "online" | "offline" | "unknown";
 type EventItem = { id: number; time: string; kind: "success" | "warning" | "info"; title: string; detail: string };
 type Snapshot = { core: Health; discord: Health; nvidia: Health; latency: number | null; modelCount: number | null; checked: string };
@@ -85,7 +85,7 @@ export default function Operations() {
 
     <section className="op-metrics">
       <article className="op-metric"><span>CORE API</span><b><Dot state={snapshot.core}/>{stateLabel(snapshot.core)}</b><small>Rust · Render</small></article>
-      <article className="op-metric"><span>DISCORD</span><b><Dot state={snapshot.discord}/>{stateLabel(snapshot.discord)}</b><small>Cloudflare Worker</small></article>
+      <article className="op-metric"><span>DISCORD</span><b><Dot state={snapshot.discord}/>{stateLabel(snapshot.discord)}</b><small>Core · Serenity Gateway</small></article>
       <article className="op-metric"><span>NVIDIA CATALOGUE</span><b><Dot state={snapshot.nvidia}/>{snapshot.modelCount === null ? stateLabel(snapshot.nvidia) : snapshot.modelCount + " MODELS"}</b><small>Server-side API check</small></article>
       <article className="op-metric"><span>ROUND-TRIP CHECK</span><b>{snapshot.latency === null ? "—" : snapshot.latency + " ms"}</b><small>Browser-to-services · {snapshot.checked || "Waiting"}</small></article>
     </section>
