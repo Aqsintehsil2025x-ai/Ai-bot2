@@ -724,3 +724,75 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
  .universe-canvas{display:none}
  .mission-chat-messages{scroll-behavior:auto}
 }
+
+
+/* FINAL INPUT SURFACE RESET — remove native white textarea panels everywhere */
+:root{color-scheme:dark}
+.chat-form,.mission-composer,.composer-wrap,.mission-composer-box{
+  color-scheme:dark;
+}
+.chat-form textarea,
+.chat-form textarea:hover,
+.chat-form textarea:active,
+.chat-form textarea:focus,
+.chat-form textarea:focus-visible,
+.composer-wrap textarea,
+.composer-wrap textarea:hover,
+.composer-wrap textarea:active,
+.composer-wrap textarea:focus,
+.composer-wrap textarea:focus-visible,
+.mission-composer textarea,
+.mission-composer textarea:hover,
+.mission-composer textarea:active,
+.mission-composer textarea:focus,
+.mission-composer textarea:focus-visible,
+.mission-composer-box textarea,
+.mission-composer-box textarea:hover,
+.mission-composer-box textarea:active,
+.mission-composer-box textarea:focus,
+.mission-composer-box textarea:focus-visible{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  color:#f5efff!important;
+  caret-color:#d5baff!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  border:0!important;
+  border-color:transparent!important;
+  outline:0!important;
+  box-shadow:none!important;
+  -webkit-box-shadow:none!important;
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  border-radius:0!important;
+  color-scheme:dark;
+}
+.chat-form textarea::placeholder,
+.composer-wrap textarea::placeholder,
+.mission-composer textarea::placeholder,
+.mission-composer-box textarea::placeholder{
+  color:#9588aa!important;
+  opacity:1!important;
+}
+.chat-form textarea:focus,
+.composer-wrap textarea:focus,
+.mission-composer textarea:focus,
+.mission-composer-box textarea:focus{
+  background:transparent!important;
+  background-color:transparent!important;
+}
+.composer-wrap,.mission-composer-box{
+  background:linear-gradient(145deg,rgba(25,19,37,.94),rgba(12,10,19,.96))!important;
+  border:1px solid rgba(174,139,225,.46)!important;
+  box-shadow:0 12px 38px rgba(0,0,0,.35),inset 0 1px rgba(255,255,255,.035)!important;
+}
+.composer-wrap:focus-within,.mission-composer-box:focus-within{
+  border-color:#c4a5ff!important;
+  box-shadow:0 0 0 3px rgba(167,139,250,.12),0 14px 42px rgba(0,0,0,.42)!important;
+}
+.chat-form{background:linear-gradient(180deg,rgba(15,12,23,.94),rgba(8,7,14,.98))!important}
+.chat-form .composer-bottom,.mission-composer-actions{background:transparent!important}
+@media(prefers-reduced-motion:reduce){
+ .composer-wrap,.mission-composer-box{transition:none!important}
+}
