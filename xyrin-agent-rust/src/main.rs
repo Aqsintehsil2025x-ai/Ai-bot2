@@ -14,6 +14,7 @@ use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{Mutex, RwLock, Semaphore}};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
+use tower_http::services::{ServeDir, ServeFile};
 
 const MAX_PROMPT_CHARS: usize = 4_000;
 const MAX_REPLY_CHARS: usize = 6_000;
@@ -296,6 +297,10 @@ async fn main() {
         warn!("DISCORD_BOT_TOKEN is not configured; Discord mention listener is disabled");
     }
 
+    let frontend = ServeDir::new("/app/web")
+        .append_index_html_on_directories(true)
+        .not_found_service(ServeFile::new("/app/web/index.html"));
+
     let app = Router::new()
         .route("/", get(root))
         .route("/healthz", get(health))
@@ -303,6 +308,7 @@ async fn main() {
         .route("/v1/public-chat", post(public_chat).options(public_chat_options))
         .route("/v1/nvidia/models", get(nvidia_models))
         .layer(DefaultBodyLimit::max(16 * 1024))
+        .fallback_service(frontend)
         .with_state(state);
 
     let port: u16 = env::var("PORT").unwrap_or_else(|_| "10000".to_string()).parse().expect("PORT must be a valid TCP port");
@@ -398,8 +404,14 @@ async fn nvidia_models(State(state): State<AppState>) -> Response {
     response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
     response
 }
+fn is_allowed_origin(origin: Option<&str>) -> bool {
+    let Some(origin) = origin else { return false; };
+    origin == "https://xyrin-empire-web.onrender.com"
+        || nonempty_env("PUBLIC_WEB_ORIGIN").as_deref() == Some(origin)
+}
+
 async fn public_chat_options(headers: HeaderMap) -> Response {
-    if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
+    if !is_allowed_origin(headers.get("origin").and_then(|v| v.to_str().ok())) {
         return StatusCode::FORBIDDEN.into_response();
     }
     (StatusCode::NO_CONTENT, [
@@ -412,7 +424,7 @@ async fn public_chat_options(headers: HeaderMap) -> Response {
 }
 
 async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(request): Json<PublicChatRequest>) -> Response {
-    if headers.get("origin").and_then(|v| v.to_str().ok()) != Some("https://xyrin-empire-web.onrender.com") {
+    if !is_allowed_origin(headers.get("origin").and_then(|v| v.to_str().ok())) {
         return api_error(StatusCode::FORBIDDEN, "Origin not allowed");
     }
     if let Some(model) = request.nvidia_model.as_deref() {
