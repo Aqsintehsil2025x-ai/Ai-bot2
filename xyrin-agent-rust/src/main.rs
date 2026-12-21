@@ -571,7 +571,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
             }
             let fallback_result = match secondary {
                 Provider::Gemini => ask_gemini(state, prompt, is_emperor).await,
-                Provider::Nvidia => ask_nvidia(state, prompt, is_emperor).await,
+                Provider::Nvidia => ask_nvidia(state, prompt, is_emperor, nvidia_model).await,
             };
             match fallback_result {
                 Ok(answer) => {
