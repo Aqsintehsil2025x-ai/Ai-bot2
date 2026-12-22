@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, RotateCcw, Trophy, Search, FileText, Award } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock3, RotateCcw, Trophy, Search, FileText, Award } from "lucide-react";
 import { Link } from "react-router-dom";
 import "./kaspi.css";
 
