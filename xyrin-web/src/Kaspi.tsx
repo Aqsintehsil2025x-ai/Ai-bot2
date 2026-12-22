@@ -116,7 +116,7 @@ function createDemoAnswerSheet() {
       .filter(({localIndex}) => !isVoidQuestion(subject,localIndex) && localIndex >= 5)
       .sort((a,b) => (((a.localIndex * 37 + subject.length * 13) % 101) - ((b.localIndex * 37 + subject.length * 13) % 101)));
     const wrongSet = new Set(eligible.slice(0,wrongCount).map(x=>x.globalIndex));
-    group.forEach(({q,globalIndex},localIndex) => {
+    group.forEach(({globalIndex},localIndex) => {
       if (isVoidQuestion(subject,localIndex)) result[globalIndex] = -1;
       else if (wrongSet.has(globalIndex)) result[globalIndex] = (q.answer + 1 + (localIndex % 3)) % q.options.length;
       else result[globalIndex] = q.answer;
