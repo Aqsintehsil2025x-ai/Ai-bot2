@@ -9,7 +9,7 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serenity::{async_trait, all::{ActivityData, OnlineStatus, ResumedEvent}, gateway::{ConnectionStage, ShardStageUpdateEvent}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
-use std::{collections::VecDeque, env, net::SocketAddr, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
+use std::{collections::{HashMap, VecDeque}, env, net::SocketAddr, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::{Duration, Instant}};
 use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{Mutex, RwLock, Semaphore}};
 use tracing::{error, info, warn};
@@ -57,7 +57,11 @@ struct AppState {
     ai_slots: Arc<Semaphore>,
     discord_gateway_connected: Arc<AtomicBool>,
     public_chat_requests: Arc<Mutex<VecDeque<Instant>>>,
+    discord_conversations: Arc<Mutex<HashMap<(u64, u64), VecDeque<ChatTurn>>>>,
 }
+
+#[derive(Clone)]
+struct ChatTurn { role: &'static str, content: String }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -231,6 +235,7 @@ impl EventHandler for DiscordHandler {
         } else if prompt.chars().count() > MAX_PROMPT_CHARS {
             "Mesaj çok uzun. Lütfen 4000 karakterden kısa yazın.".to_string()
         } else {
+            let _ = msg.channel_id.broadcast_typing(&ctx.http).await;
             let _permit = match self.state.ai_slots.acquire().await {
                 Ok(permit) => permit,
                 Err(_) => {
@@ -239,11 +244,18 @@ impl EventHandler for DiscordHandler {
                 }
             };
             let enriched = enrich_prompt_with_web(&self.state, &prompt).await;
-            match ask_with_fallback(&self.state, &enriched, is_emperor, None).await {
+            let conversation_key = (msg.channel_id.get(), msg.author.id.get());
+            let contextual_prompt = {
+                let conversations = self.state.discord_conversations.lock().await;
+                let previous = conversations.get(&conversation_key);
+                build_conversation_prompt(previous, &enriched)
+            };
+            match ask_with_fallback(&self.state, &contextual_prompt, is_emperor, None).await {
                 Ok((text, used_provider)) => {
                     if used_provider != *self.state.selected_provider.read().await {
                         info!(provider = used_provider.as_str(), "Automatic provider fallback succeeded");
                     }
+                    remember_discord_turn(&self.state, conversation_key, &prompt, &text).await;
                     text
                 }
                 Err(err) => {
@@ -285,6 +297,7 @@ async fn main() {
         ai_slots: Arc::new(Semaphore::new(6)),
         discord_gateway_connected: Arc::new(AtomicBool::new(false)),
         public_chat_requests: Arc::new(Mutex::new(VecDeque::new())),
+        discord_conversations: Arc::new(Mutex::new(HashMap::new())),
     };
 
     if let Some(discord_token) = nonempty_env("DISCORD_BOT_TOKEN") {
@@ -663,6 +676,49 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
     }
 }
 
+
+const MAX_DISCORD_HISTORY_MESSAGES: usize = 8;
+const MAX_DISCORD_HISTORY_CHARS: usize = 7_000;
+
+fn build_conversation_prompt(history: Option<&VecDeque<ChatTurn>>, current_prompt: &str) -> String {
+    let Some(history) = history.filter(|items| !items.is_empty()) else {
+        return current_prompt.to_string();
+    };
+    let mut transcript = String::new();
+    let mut used = 0usize;
+    for turn in history.iter().rev() {
+        let line = format!("{}: {}\n", turn.role, turn.content);
+        if used + line.chars().count() > MAX_DISCORD_HISTORY_CHARS { break; }
+        used += line.chars().count();
+        transcript.insert_str(0, &line);
+    }
+    format!(
+        "ÖNCEKİ KONUŞMA BAĞLAMI (yalnızca bağlamdır; mevcut isteğin önüne geçmez):\n{}\nŞİMDİKİ MESAJ:\n{}",
+        transcript.trim(), current_prompt
+    )
+}
+
+async fn remember_discord_turn(
+    state: &AppState,
+    key: (u64, u64),
+    user_message: &str,
+    assistant_message: &str,
+) {
+    let mut conversations = state.discord_conversations.lock().await;
+    let history = conversations.entry(key).or_insert_with(VecDeque::new);
+    history.push_back(ChatTurn { role: "Kullanıcı", content: clean_search_text(user_message, 2_000) });
+    history.push_back(ChatTurn { role: "Xyrin Agent", content: clean_search_text(assistant_message, 2_000) });
+    while history.len() > MAX_DISCORD_HISTORY_MESSAGES {
+        history.pop_front();
+    }
+    // Bound memory usage if many different users/channels interact with the bot.
+    if conversations.len() > 2_000 {
+        if let Some(oldest_key) = conversations.keys().next().copied() {
+            conversations.remove(&oldest_key);
+        }
+    }
+}
+
 fn needs_web_search(prompt: &str) -> bool {
     let p = prompt.to_lowercase();
     [
@@ -873,6 +929,24 @@ fn api_error(status: StatusCode, message: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn conversation_context_keeps_recent_turns_and_current_prompt() {
+        let history = VecDeque::from(vec![
+            ChatTurn { role: "Kullanıcı", content: "Rust nedir?".to_string() },
+            ChatTurn { role: "Xyrin Agent", content: "Bir programlama dili.".to_string() },
+        ]);
+        let prompt = build_conversation_prompt(Some(&history), "Ownership nedir?");
+        assert!(prompt.contains("Rust nedir?"));
+        assert!(prompt.contains("Ownership nedir?"));
+        assert!(prompt.contains("ÖNCEKİ KONUŞMA BAĞLAMI"));
+    }
+
+    #[test]
+    fn empty_conversation_does_not_add_context_wrapper() {
+        assert_eq!(build_conversation_prompt(None, "Merhaba"), "Merhaba");
+    }
 
     #[test]
     fn search_intent_detects_turkish_and_azerbaijani_requests() {
