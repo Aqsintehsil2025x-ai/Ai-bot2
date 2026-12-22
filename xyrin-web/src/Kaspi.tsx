@@ -94,6 +94,38 @@ const rows: Record<Subject, Array<[string,string,string,string,string,number,str
 ]
 };
 const questions: Q[] = (Object.entries(rows) as Array<[Subject, typeof rows[Subject]]>).flatMap(([subject, items]) => items.map(([prompt,...rest], itemIndex)=>({subject,prompt,options:rest.slice(0,4) as string[],answer:rest[4] as number,explanation:rest[5] as string,essay:subject==="İngilis dili"&&itemIndex===25})));
+
+const OFFICIAL_VIDEO_PAGE = "https://www.kaspi.edu.az/site/answer.php?id=174&sektor_id=1&sinif_id=9";
+const isVoidQuestion = (subject: Subject, localIndex: number) =>
+  (subject === "Azərbaycan dili" && [18,19,28,29].includes(localIndex)) ||
+  (subject === "Riyaziyyat" && localIndex >= 21) ||
+  (subject === "İngilis dili" && localIndex === 25);
+
+function createDemoAnswerSheet() {
+  const targets: Record<Subject, number> = {
+    "Azərbaycan dili": 25,
+    "Riyaziyyat": 21,
+    "İngilis dili": 14
+  };
+  const result: Record<number, number> = {};
+  (["Azərbaycan dili","Riyaziyyat","İngilis dili"] as Subject[]).forEach((subject) => {
+    const group = questions.map((q, globalIndex) => ({q,globalIndex}))
+      .filter(({q}) => q.subject === subject);
+    const voidCount = group.filter(({q},localIndex) => isVoidQuestion(subject,localIndex)).length;
+    const wrongCount = group.length - targets[subject] - voidCount;
+    const eligible = group.map((entry,localIndex)=>({...entry,localIndex}))
+      .filter(({localIndex}) => !isVoidQuestion(subject,localIndex) && localIndex >= 5)
+      .sort((a,b) => (((a.localIndex * 37 + subject.length * 13) % 101) - ((b.localIndex * 37 + subject.length * 13) % 101)));
+    const wrongSet = new Set(eligible.slice(0,wrongCount).map(x=>x.globalIndex));
+    group.forEach(({q,globalIndex},localIndex) => {
+      if (isVoidQuestion(subject,localIndex)) result[globalIndex] = -1;
+      else if (wrongSet.has(globalIndex)) result[globalIndex] = (q.answer + 1 + (localIndex % 3)) % q.options.length;
+      else result[globalIndex] = q.answer;
+    });
+  });
+  return result;
+}
+const demoAnswerSheet = createDemoAnswerSheet();
 export default function Kaspi(){
  const [started,setStarted]=useState(false);
  const [answers,setAnswers]=useState<Record<number,number>>({});
@@ -115,7 +147,33 @@ export default function Kaspi(){
  function finish(){setFinished(true);try{localStorage.setItem("kaspi-last-result",JSON.stringify({score,total,answers,finishedAt:new Date().toISOString()}))}catch{}}
  return <main className="kaspi-page">
   <header className="kaspi-header"><div className="kaspi-brand"><span>K</span><div><b>KASPI</b><small>TƏHSİL PORTALI</small></div></div><nav className="kaspi-site-nav"><a href="#kaspi-home">ANA SƏHİFƏ</a><a href="#kaspi-results">NƏTİCƏLƏR</a><a href="#kaspi-exams">SINAQLAR</a></nav></header>
-  {!started&&!finished&&<section className="kaspi-lookup" id="kaspi-results"><div className="kaspi-lookup-heading"><div className="kaspi-lookup-icon"><FileText size={19}/></div><div><small>ŞƏXSİ NƏTİCƏLƏR</small><h2>Mənim nəticələrim</h2><p>Sınaq nəticənə baxmaq üçün iş nömrəni daxil et.</p></div></div><form className="kaspi-lookup-form" onSubmit={e=>{e.preventDefault();setShowLookup(true);}}><label htmlFor="kaspi-work-number">İş nömrəsi</label><div className="kaspi-lookup-input"><input id="kaspi-work-number" inputMode="numeric" maxLength={12} value={workNumber} onChange={e=>{setWorkNumber(e.target.value.replace(/\D/g,""));setShowLookup(false);}} placeholder="İş nömrəsini daxil et"/><button type="submit" disabled={!workNumber.trim()}><Search size={16}/> Nəticəni göstər</button></div></form>{showLookup&&(demoResult?<div className="kaspi-personal-result"><div className="kaspi-personal-result-top"><div><span className="kaspi-result-status"><i/> İMTAHAN NƏTİCƏSİ</span><h3>AQSİN ƏSƏDOV</h3><p>İş nömrəsi: <b>{workNumber}</b></p></div><div className="kaspi-total-score"><small>YEKUN BAL</small><strong>214</strong><span>/ 300 bal</span></div></div><div className="kaspi-score-table"><div className="kaspi-score-table-head"><span>FƏNN</span><span>DÜZGÜN CAVAB</span></div><div><b>Azərbaycan dili</b><strong>25</strong></div><div><b>Riyaziyyat</b><strong>21</strong></div><div><b>İngilis dili</b><strong>14</strong></div></div><div className="kaspi-result-foot"><Award size={16}/> Müstəqil sınaq nəticələri bölməsi.</div></div>:<div className="kaspi-lookup-empty"><Search size={17}/><span>Bu iş nömrəsi üzrə nəticə tapılmadı. Nömrəni yoxlayıb yenidən cəhd et.</span></div>)}</section>}
+  {!started&&!finished&&<section className="kaspi-lookup" id="kaspi-results"><div className="kaspi-lookup-heading"><div className="kaspi-lookup-icon"><FileText size={19}/></div><div><small>ŞƏXSİ NƏTİCƏLƏR</small><h2>Mənim nəticələrim</h2><p>Sınaq nəticənə baxmaq üçün iş nömrəni daxil et.</p></div></div><form className="kaspi-lookup-form" onSubmit={e=>{e.preventDefault();setShowLookup(true);}}><label htmlFor="kaspi-work-number">İş nömrəsi</label><div className="kaspi-lookup-input"><input id="kaspi-work-number" inputMode="numeric" maxLength={12} value={workNumber} onChange={e=>{setWorkNumber(e.target.value.replace(/\D/g,""));setShowLookup(false);}} placeholder="İş nömrəsini daxil et"/><button type="submit" disabled={!workNumber.trim()}><Search size={16}/> Nəticəni göstər</button></div></form>{showLookup&&(demoResult?<div className="kaspi-personal-result"><div className="kaspi-personal-result-top"><div><span className="kaspi-result-status"><i/> İMTAHAN NƏTİCƏSİ</span><h3>AQSİN ƏSƏDOV</h3><p>İş nömrəsi: <b>{workNumber}</b></p></div><div className="kaspi-total-score"><small>YEKUN BAL</small><strong>214</strong><span>/ 300 bal</span></div></div><div className="kaspi-score-table"><div className="kaspi-score-table-head"><span>FƏNN</span><span>DÜZGÜN CAVAB</span></div><div><b>Azərbaycan dili</b><strong>25</strong></div><div><b>Riyaziyyat</b><strong>21</strong></div><div><b>İngilis dili</b><strong>14</strong></div></div><div className="kaspi-result-foot"><Award size={16}/> Müstəqil sınaq nəticələri bölməsi.</div>
+<div className="kaspi-answer-sheet">
+  <div className="kaspi-answer-sheet-head"><div><small>CAVAB VƏRƏQİ</small><h4>Suallar üzrə nəticə</h4><p>Bu, göstərdiyin fənn ballarına uyğun hazırlanmış nümunə simulyasiyadır; rəsmi Kaspi cavab vərəqi deyil.</p></div><a href={OFFICIAL_VIDEO_PAGE} target="_blank" rel="noreferrer">Rəsmi video izahlar <ArrowRight size={14}/></a></div>
+  {(["Azərbaycan dili","Riyaziyyat","İngilis dili"] as Subject[]).map(subject=>{
+    const group=questions.map((q,globalIndex)=>({q,globalIndex})).filter(({q})=>q.subject===subject);
+    const localScore=group.filter(({globalIndex},localIndex)=>isVoidQuestion(subject,localIndex)||demoAnswerSheet[globalIndex]===questions[globalIndex].answer).length;
+    return <details className="kaspi-answer-subject" key={subject}>
+      <summary><b>{subject}</b><span>{localScore}/{group.length} düzgün</span></summary>
+      <div className="kaspi-answer-grid">
+        {group.map(({q,globalIndex},localIndex)=>{
+          const isVoid=isVoidQuestion(subject,localIndex);
+          const chosen=demoAnswerSheet[globalIndex];
+          const correct=!isVoid&&chosen===q.answer;
+          const qNumber=subject==="Azərbaycan dili"?27+localIndex:subject==="Riyaziyyat"?57+localIndex:localIndex+1;
+          return <article className={isVoid||correct?"is-correct":"is-wrong"} key={globalIndex}>
+            <b className="kaspi-answer-q">{qNumber}</b>
+            <span className="kaspi-answer-picked">{isVoid?"X":String.fromCharCode(65+chosen)}</span>
+            <span className="kaspi-answer-key">{isVoid?"X":String.fromCharCode(65+q.answer)}</span>
+            <strong>{isVoid?"DÜZDÜR · X":correct?"DÜZDÜR":"SƏHVDİR"}</strong>
+            <a href={OFFICIAL_VIDEO_PAGE} target="_blank" rel="noreferrer" title={"Sual "+qNumber+" üçün rəsmi video izah"}>Video <ArrowRight size={12}/></a>
+          </article>;
+        })}
+      </div>
+    </details>;
+  })}
+  <div className="kaspi-answer-legend"><span className="green"/> Düzgün cavab <span className="red"/> Səhv cavab <b>X</b> Avtomatik düzgün</div>
+</div></div>:<div className="kaspi-lookup-empty"><Search size={17}/><span>Bu iş nömrəsi üzrə nəticə tapılmadı. Nömrəni yoxlayıb yenidən cəhd et.</span></div>)}</section>}
   {!started&&!finished?<section className="kaspi-intro" id="kaspi-home"><div className="kaspi-orbit"><span>K</span><i/><i/><i/></div><div className="kaspi-kicker">KASPİTEST · ONLAYN QİYMƏTLƏNDİRMƏ</div><h1>Təhsil və<br/><em>nailiyyət.</em></h1><p>Sınaq nəticələrini yoxla, fənlər üzrə göstəricilərinə bax və biliklərini növbəti mərhələyə hazırla.</p><div className="kaspi-subject-grid" id="kaspi-exams">{(["İngilis dili","Azərbaycan dili","Riyaziyyat"] as Subject[]).map((s,i)=><article key={s}><small>0{i+1} / FƏNN</small><b>{s}</b><strong>{[26,30,25][i]} <small>sual</small></strong></article>)}</div><div className="kaspi-start-row"><div><Clock3 size={16}/><span>90 dəqiqəlik sınaq</span></div><button onClick={()=>setStarted(true)}>Sınağa başla <ArrowRight size={16}/></button></div><small className="kaspi-note">Hər sual 1 baldır. Maksimum nəticə: 81 bal. Bu, müstəqil hazırlanmış sınaq portalıdır və Kaspi-nin rəsmi nəticə sistemi ilə əlaqəli deyil.</small></section>
   : finished?<section className="kaspi-results"><div className="kaspi-kicker">SINAQ TAMAMLANDI</div><div className="kaspi-score-orb"><Trophy/><strong>{total}<small>/81</small></strong></div><h1>Nəticə <em>hesabatı</em></h1><p className="kaspi-result-caption">Düzgün cavabların: {total} · Səhv və boş: {81-total}</p><div className="kaspi-result-grid">{(["İngilis dili","Azərbaycan dili","Riyaziyyat"] as Subject[]).map((s,i)=><article key={s}><span>{s}</span><b>{score[s]} / {[26,30,25][i]}</b><div><i style={{width:(score[s]/[26,30,25][i]*100)+"%"}}/></div></article>)}</div><div className="kaspi-result-actions"><button onClick={()=>{setReview(true);setWrongOnly(true)}}>Səhv suallara bax ({questions.filter((q,i)=>answers[i]!==q.answer).length})</button><button className="secondary" onClick={()=>{setReview(true);setWrongOnly(false)}}>Bütün sualları göstər</button><button className="secondary" onClick={restart}><RotateCcw size={15}/> Yenidən başla</button></div>{review&&<div className="kaspi-review"><div className="kaspi-review-toolbar"><b>{wrongOnly?"SƏHV VƏ BOŞ SUALLAR":"BÜTÜN SUALLAR"}</b><button onClick={()=>setWrongOnly(v=>!v)}>{wrongOnly?"Bütün sualları göstər":"Yalnız səhvləri göstər"}</button></div>{[...questions].map((q)=>({q,originalIndex:questions.indexOf(q)})).sort((a,b)=>{const aw=!a.q.essay&&answers[a.originalIndex]!==a.q.answer;const bw=!b.q.essay&&answers[b.originalIndex]!==b.q.answer;return Number(aw)-Number(bw)||a.originalIndex-b.originalIndex;}).filter(({q,originalIndex})=>!wrongOnly||(!q.essay&&answers[originalIndex]!==q.answer)).map(({q,originalIndex})=><article key={originalIndex}><small>{originalIndex+1}. {q.subject}</small><p>{q.prompt}</p><b className={q.essay?"wrong":answers[originalIndex]===q.answer?"correct":"wrong"}>{q.essay?"Esse: boş saxlanılıb · Qiymətləndirilmir":answers[originalIndex]===q.answer?"DÜZDÜR · Sənin cavabın: "+q.options[answers[originalIndex]!]:"SƏHVDİR · Sənin cavabın: "+(answers[originalIndex]===undefined?"Boş":q.options[answers[originalIndex]])+" · Düzgün cavab: "+q.options[q.answer]}</b>{!q.essay&&<small>{q.explanation}</small>}</article>)}{questions.every((q,i)=>answers[i]===q.answer)&&wrongOnly&&<p className="kaspi-all-correct">Əla! Səhv və boş cavab yoxdur.</p>}</div>}</section>
   :<section className="kaspi-exam"><div className="kaspi-exam-top"><div><div className="kaspi-kicker">KASPI / 81 SUALLIQ SINAQ</div><h1>{current.subject}</h1></div><div className={"kaspi-timer "+(seconds<300?"urgent":"")}><Clock3 size={16}/>{fmt(seconds)}</div></div><div className="kaspi-progress"><span style={{width:((index+1)/81*100)+"%"}}/></div><div className="kaspi-exam-layout"><aside className="kaspi-question-nav"><div><b>SUALLAR</b><small>{Object.keys(answers).length}/81 cavablanıb</small></div><div className="kaspi-number-grid">{questions.map((_,i)=><button key={i} onClick={()=>setIndex(i)} className={(i===index?"active ":"")+(questions[i].essay?"essay":answers[i]!==undefined?"answered":"")}>{i+1}</button>)}</div><div className="kaspi-legend"><span/> Cavablanıb <i/> Cari sual</div></aside><article className="kaspi-question-card"><div className="kaspi-question-meta"><span>{current.subject}</span><small>SUAL {index+1} / 81</small></div><h2>{current.prompt}</h2><div className="kaspi-options">{current.essay?<div className="kaspi-essay-blank"><b>Esse sualı</b><p>Bu sual qəsdən boş saxlanılıb.</p></div>:current.options.map((option,i)=><button key={i} className={answers[index]===i?"selected":""} onClick={()=>setAnswers(prev=>({...prev,[index]:i}))}><span>{String.fromCharCode(65+i)}</span>{option}</button>)}</div><div className="kaspi-question-actions"><button className="prev" disabled={index===0} onClick={()=>setIndex(i=>i-1)}>Əvvəlki</button>{index<80?<button onClick={()=>setIndex(i=>i+1)}>Növbəti <ArrowRight size={15}/></button>:<button onClick={finish}><CheckCircle2 size={15}/> Sınağı bitir</button>}</div><div className="kaspi-exam-foot"><span>{current.subject==="İngilis dili"?"26 sual":current.subject==="Azərbaycan dili"?"30 sual":"25 sual"} · Hər sual 1 bal</span><button onClick={()=>setAnswers(prev=>{const n={...prev};delete n[index];return n})} disabled={answers[index]===undefined}>Cavabı sil</button></div></article></div></section>}
