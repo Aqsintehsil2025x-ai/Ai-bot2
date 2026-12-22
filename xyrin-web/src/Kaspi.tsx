@@ -112,7 +112,7 @@ function createDemoAnswerSheet() {
     const group = questions.map((q, globalIndex) => ({q,globalIndex}))
       .filter(({q}) => q.subject === subject);
     const voidCount = group.filter(({q},localIndex) => isVoidQuestion(subject,localIndex)).length;
-    const wrongCount = group.length - targets[subject] - voidCount;
+    const wrongCount = group.length - targets[subject];
     const eligible = group.map((entry,localIndex)=>({...entry,localIndex}))
       .filter(({localIndex}) => !isVoidQuestion(subject,localIndex) && localIndex >= 5)
       .sort((a,b) => (((a.localIndex * 37 + subject.length * 13) % 101) - ((b.localIndex * 37 + subject.length * 13) % 101)));
