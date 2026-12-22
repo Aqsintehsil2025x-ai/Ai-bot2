@@ -111,7 +111,6 @@ function createDemoAnswerSheet() {
   (["Azərbaycan dili","Riyaziyyat","İngilis dili"] as Subject[]).forEach((subject) => {
     const group = questions.map((q, globalIndex) => ({q,globalIndex}))
       .filter(({q}) => q.subject === subject);
-    const voidCount = group.filter(({q},localIndex) => isVoidQuestion(subject,localIndex)).length;
     const wrongCount = group.length - targets[subject];
     const eligible = group.map((entry,localIndex)=>({...entry,localIndex}))
       .filter(({localIndex}) => !isVoidQuestion(subject,localIndex) && localIndex >= 5)
