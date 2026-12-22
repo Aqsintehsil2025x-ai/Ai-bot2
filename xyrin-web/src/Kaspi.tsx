@@ -31,7 +31,7 @@ const rows: Record<Subject, Array<[string,string,string,string,string,number,str
 ["I prefer tea ___ coffee.","than","from","to","over than",2,"Prefer A to B quruluşu işlənir."],
 ["The children enjoyed ___ in the park.","play","to play","playing","played",2,"Enjoy feilindən sonra gerund gəlir."],
 ["Unless you hurry, you ___ the bus.","miss","missed","will miss","would miss",2,"Unless = if not; First Conditional."],
-["Which word is a synonym of 'rapid'?","slow","quick","weak","late",1,"Rapid sözünün sinonimi quick-dir."]
+["Write an essay in English about a topic of your choice.","","","","",-1,"Esse sualı boş saxlanılıb və avtomatik qiymətləndirilmir."]
 ],
 "Azərbaycan dili": [
 ["Hansı söz düzəltmə sözdür?","kitab","daşlıq","su","ev",1,"Daş + -lıq şəkilçisi ilə düzəlib."],
