@@ -81,7 +81,7 @@ const rows: Record<Subject, Array<[string,string,string,string,string,number,str
 ["2(x+3)=18 tənliyinin həlli hansıdır?","x=3","x=6","x=9","x=12",1,"x+3=9, x=6."],
 ["Radiusu 5 sm olan çevrənin diametri neçədir?","5 sm","10 sm","15 sm","25 sm",1,"Diametr radiusun iki qatıdır."],
 ["3/5 + 1/5 cəmi neçədir?","3/5","4/5","4/10","1",1,"Məxrəclər eynidir: 4/5."],
-["Ədədi 20% artırdıqda 60 alınır. İlkin ədəd neçədir?","40","45","50","55",1,"1,2x=60, x=50. Doğru cavab 50-dir."],
+["Ədədi 20% artırdıqda 60 alınır. İlkin ədəd neçədir?","40","45","50","55",2,"1,2x=60, x=50. Doğru cavab 50-dir."],
 ["5² − 3² ifadəsinin qiyməti neçədir?","8","16","25","34",1,"25−9=16."],
 ["Bir düz xətt üzərində yanaşı bucaqlardan biri 125°-dirsə, digəri neçədir?","45°","55°","65°","75°",1,"Yanaşı bucaqların cəmi 180°-dir."],
 ["x=−2 olduqda x²+3x ifadəsinin qiyməti neçədir?","−2","−1","2","10",0,"4−6=−2."],
