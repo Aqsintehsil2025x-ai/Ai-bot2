@@ -293,7 +293,7 @@ async fn main() {
         gemini_api_key: nonempty_env("GEMINI_API_KEY"),
         gemini_model: nonempty_env("GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash".to_string()),
         nvidia_api_key: nonempty_env("NVIDIA_API_KEY"),
-        nvidia_model: nonempty_env("NVIDIA_MODEL").unwrap_or_else(|| "meta/llama-3.3-70b-instruct".to_string()),
+        nvidia_model: nonempty_env("NVIDIA_MODEL").unwrap_or_else(|| "nvidia/nemotron-3.5-super-vl-120b-a12b".to_string()),
         nvidia_models: configured_nvidia_models(),
         nvidia_base_url: nonempty_env("NVIDIA_BASE_URL").unwrap_or_else(|| "https://integrate.api.nvidia.com/v1/chat/completions".to_string()),
         selected_provider: Arc::new(RwLock::new(initial_provider)),
@@ -379,12 +379,14 @@ async fn main() {
 
 fn configured_nvidia_models() -> Vec<String> {
     // Override with a comma-separated NVIDIA_MODELS value in Render.
+    // NVIDIA-hosted Free Endpoint models verified in the NVIDIA Build catalog.
+    // Per-model limits vary and are enforced by NVIDIA; this is not a guaranteed RPM quota.
     let defaults = [
         "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        "z-ai/glm-5.3-flash",
-        "nvidia/nemotron-3.5-bolt-e4b",
         "nvidia/nemotron-3.5-lightning-30b-a3b",
-        "stepfun-ai/step-5-preview",
+        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3-super-120b-a12b",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
     ];
     let configured = nonempty_env("NVIDIA_MODELS")
         .map(|value| value.split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect::<Vec<_>>())
