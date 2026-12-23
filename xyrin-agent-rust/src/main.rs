@@ -790,29 +790,35 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
             // Academy structured generation uses the NVIDIA model pool first. The five
             // NVIDIA requests race in parallel; the first schema-valid result wins.
             // Gemini is a fallback only if every NVIDIA candidate fails validation.
-            match ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await {
-                Ok(answer) => return Ok((answer, Provider::Nvidia)),
+            return match ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await {
+                Ok(answer) => Ok((answer, Provider::Nvidia)),
                 Err(nvidia_error) => {
                     warn!(error = %nvidia_error, "NVIDIA structured generation failed; trying Gemini fallback");
                     if state.gemini_api_key.is_none() {
-                        return Err(nvidia_error);
-                    }
-                    match ask_gemini(state, &gemini_task, is_emperor).await {
-                        Ok(answer) => {
-                            if let Some(json_text) = extract_valid_json_object(&answer) {
-                                if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
-                                    if !prompt.to_ascii_lowercase().contains("questions") || valid_academy_payload(&value) {
-                                        return Ok((json_text.to_string(), Provider::Gemini));
+                        Err(nvidia_error)
+                    } else {
+                        match ask_gemini(state, &gemini_task, is_emperor).await {
+                            Ok(answer) => {
+                                if let Some(json_text) = extract_valid_json_object(&answer) {
+                                    if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
+                                        if !prompt.to_ascii_lowercase().contains("questions") || valid_academy_payload(&value) {
+                                            Ok((json_text.to_string(), Provider::Gemini))
+                                        } else {
+                                            Err("Gemini returned incomplete Academy question data".to_string())
+                                        }
+                                    } else {
+                                        Err("Gemini returned invalid JSON".to_string())
                                     }
+                                } else {
+                                    Err("Gemini returned incomplete JSON".to_string())
                                 }
                             }
-                            Err("NVIDIA pool and Gemini returned incomplete or invalid structured data".to_string())
+                            Err(gemini_error) => Err(format!("NVIDIA: {nvidia_error}; Gemini: {gemini_error}")),
                         }
-                        Err(gemini_error) => Err(format!("NVIDIA: {nvidia_error}; Gemini: {gemini_error}")),
                     }
                 }
-            }
-        };
+            };
+        }
 
         let (gemini_result, nvidia_result) = tokio::join!(
             ask_gemini(state, &gemini_task, is_emperor),
