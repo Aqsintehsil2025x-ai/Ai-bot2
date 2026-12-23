@@ -602,22 +602,34 @@ fn provider_configured(state: &AppState, provider: Provider) -> bool {
 async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvidia_model: Option<&str>) -> Result<(String, Provider), String> {
     let primary = *state.selected_provider.read().await;
 
-    // Run both configured models concurrently with complementary responsibilities.
-    // This avoids serial provider latency and gives the user two independent work streams.
+    // Both providers work concurrently whenever both API keys are configured.
+    // Structured JSON tasks (Academy) must return ONE JSON document, never concatenated prose.
     if state.gemini_api_key.is_some() && state.nvidia_api_key.is_some() {
-        let gemini_task = format!(
-            "PARALEL AJAN A — ANA ÇÖZÜM: Kullanıcının isteğini doğrudan çöz. En net, uygulanabilir ve eksiksiz ana yanıtı üret.\n\nGÖREV:\n{}",
-            prompt
-        );
-        let nvidia_task = format!(
-            "PARALEL AJAN B — BAĞIMSIZ ANALİZ: Aynı görevi Gemini'den bağımsız ele al. Özellikle alternatif yaklaşım, eksik noktalar, doğruluk kontrolü ve önemli riskleri incele. Ana yanıtı tekrar etme; tamamlayıcı sonuç üret.\n\nGÖREV:\n{}",
-            prompt
-        );
+        let is_json_task = prompt.to_ascii_lowercase().contains("json");
+        let gemini_task = if is_json_task {
+            format!("PARALEL ÜRETİM A — Aynı görevi bağımsız tamamla. Yalnızca istenen geçerli JSON nesnesini döndür; açıklama, Markdown veya kod bloğu ekleme.\n\nGÖREV:\n{prompt}")
+        } else {
+            format!("PARALEL AJAN A — ANA ÇÖZÜM: Kullanıcının isteğini doğrudan çöz. En net, uygulanabilir ve eksiksiz ana yanıtı üret.\n\nGÖREV:\n{prompt}")
+        };
+        let nvidia_task = if is_json_task {
+            format!("PARALEL ÜRETİM B — Aynı görevi Gemini'den bağımsız tamamla. Yalnızca istenen geçerli JSON nesnesini döndür; açıklama, Markdown veya kod bloğu ekleme.\n\nGÖREV:\n{prompt}")
+        } else {
+            format!("PARALEL AJAN B — BAĞIMSIZ ANALİZ: Aynı görevi Gemini'den bağımsız ele al. Alternatif yaklaşım, eksik noktalar, doğruluk kontrolü ve önemli riskleri incele. Ana yanıtı tekrar etme; tamamlayıcı sonuç üret.\n\nGÖREV:\n{prompt}")
+        };
         let (gemini_result, nvidia_result) = tokio::join!(
             ask_gemini(state, &gemini_task, is_emperor),
             ask_nvidia(state, &nvidia_task, is_emperor, nvidia_model)
         );
         match (gemini_result, nvidia_result) {
+            (Ok(gemini), Ok(nvidia)) if is_json_task => {
+                // Prefer the configured primary provider's complete JSON response.
+                let selected = match primary {
+                    Provider::Gemini => gemini,
+                    Provider::Nvidia => nvidia,
+                };
+                info!("Gemini and NVIDIA generated structured output concurrently");
+                return Ok((selected, primary));
+            }
             (Ok(gemini), Ok(nvidia)) => {
                 let gemini: String = gemini.chars().take(2_900).collect();
                 let nvidia: String = nvidia.chars().take(2_900).collect();
@@ -625,7 +637,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
                     "## Gemini — Ana çözüm\n{}\n\n## NVIDIA — Paralel analiz ve kontrol\n{}",
                     gemini, nvidia
                 );
-                info!("Gemini and NVIDIA completed their tasks concurrently");
+                info!("Gemini and NVIDIA completed complementary tasks concurrently");
                 return Ok((combined.chars().take(MAX_REPLY_CHARS).collect(), primary));
             }
             (Ok(answer), Err(err)) => {
