@@ -404,7 +404,6 @@ async fn health(State(state): State<AppState>) -> Response {
         discord_configured: nonempty_env("DISCORD_BOT_TOKEN").is_some(),
         discord_gateway_connected: state.discord_gateway_connected.load(Ordering::Relaxed),
     }).into_response();
-    response.headers_mut().insert("access-control-allow-origin", headers.get("origin").and_then(|v| v.to_str().ok()).unwrap_or("https://xyrin-empire-web.onrender.com").parse().unwrap());
     response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
     response.headers_mut().insert("vary", "Origin".parse().unwrap());
     response
