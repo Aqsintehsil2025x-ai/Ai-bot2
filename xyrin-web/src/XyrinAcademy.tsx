@@ -38,6 +38,14 @@ function escapeJsonControlCharacters(input: string): string {
   return output;
 }
 
+function parseJsonResponse(raw: string): any {
+  try {
+    return JSON.parse(escapeJsonControlCharacters(raw));
+  } catch {
+    throw new Error("Server cavabının JSON formatı pozulub. Sorğunu yenidən göndər.");
+  }
+}
+
 function extractJson(raw: string): GeneratedSet {
   const cleaned = raw.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
   const start = cleaned.indexOf("{");
@@ -119,14 +127,17 @@ export default function XyrinAcademy() {
           body: JSON.stringify({ prompt: prompt + retryInstruction + " Output JSON only." })
         });
         if (!response.ok) {
-          const failure: any = await response.json().catch(() => ({}));
+          const failureText = await response.text();
+          let failure: any = {};
+          try { failure = parseJsonResponse(failureText); } catch { /* Keep the safe fallback error below. */ }
           const detail = typeof failure.error === "string" ? failure.error : "";
           if (response.status === 429) throw new Error("Sorğular çox sıxdır. Bir az sonra yenidən yoxla.");
           lastFailure = new Error(detail || "AI xidmətinə qoşulmaq mümkün olmadı.");
           if (attempt === 0 && [502, 503, 504].includes(response.status)) continue;
           throw lastFailure;
         }
-        const data = await response.json();
+        const responseText = await response.text();
+        const data = parseJsonResponse(responseText);
         try {
           generated = extractJson(data.content || "");
         } catch (error) {
