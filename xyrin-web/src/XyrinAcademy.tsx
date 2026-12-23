@@ -3,11 +3,12 @@ import { ArrowRight, AudioLines, BookOpen, CheckCircle2, Headphones, LoaderCircl
 import "./academy.css";
 
 type Mode = "practice" | "listening";
+type QuestionStyle = "mixed" | "test" | "reading" | "scenario" | "reasoning" | "application";
 type Question = { question: string; options: string[]; answer: number; explanation: string };
 type GeneratedSet = { title: string; level: string; passage?: string; questions: Question[] };
 const CORE = window.location.hostname === "xyrin-empire-web.onrender.com" ? "https://xyrin-agent-core-5wk7.onrender.com" : "";
 const SUBJECTS = [
-  "English", "Azərbaycan dili", "Riyaziyyat", "Ümumi bilik",
+  "Azərbaycan dili", "İngilis dili", "Riyaziyyat", "Ümumi bilik",
   "Fizika", "Kimya", "Biologiya", "Tarix", "Coğrafiya", "İnformatika",
   "Kompüter elmləri", "Ədəbiyyat", "Məntiq", "Astronomiya", "İqtisadiyyat",
   "Vətəndaşlıq və hüquq", "Türk dili", "Rus dili", "Alman dili", "Fransız dili",
@@ -63,7 +64,7 @@ function extractJson(raw: string): GeneratedSet {
   try { data = JSON.parse(jsonText); }
   catch { throw new Error("AI JSON formatını düzgün yaratmadı. Yenidən yarat düyməsini yoxla."); }
   if (!Array.isArray(data.questions) || data.questions.length < 3) throw new Error("AI kifayət qədər sual yaratmadı.");
-  const questions = data.questions.slice(0, 10).map((q: any) => ({
+  const questions = data.questions.slice(0, 20).map((q: any) => ({
     question: String(q.question || ""),
     options: Array.isArray(q.options) ? q.options.slice(0, 4).map(String) : [],
     answer: Number(q.answer),
@@ -76,8 +77,9 @@ function extractJson(raw: string): GeneratedSet {
 }
 
 export default function XyrinAcademy() {
-  const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>("English");
-  const [level, setLevel] = useState("B1");
+  const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>("Azərbaycan dili");
+  const [level, setLevel] = useState("Grade 9");
+  const [questionStyle, setQuestionStyle] = useState<QuestionStyle>("mixed");
   const [mode, setMode] = useState<Mode>("practice");
   const [count, setCount] = useState("10");
   const [busy, setBusy] = useState(false);
@@ -91,9 +93,18 @@ export default function XyrinAcademy() {
   async function generate() {
     setBusy(true); setError(""); setSet(null); setAnswers({}); setRevealed(false); stopAudio();
     const isListening = mode === "listening";
+    const styleInstructions: Record<QuestionStyle, string> = {
+      mixed: "Müxtəlif formatları balanslı qarışdır: bilik yoxlaması, mətn üzrə anlama, real həyat situasiyası, məntiqi təhlil və praktik tətbiq. Fənnə uyğun olmayan formatı məcbur etmə.",
+      test: "Klassik testlər: anlayış, termin, qayda, fakt və mövzunun mənimsənilməsini yoxla.",
+      reading: "Mətn üzrə anlama sualları yarat. passage sahəsində Azərbaycan dilində orijinal mətn ver; suallar həmin mətndəki məlumat, nəticə çıxarma və əsas fikir üzərində qurulsun.",
+      scenario: "Realistik situasiyalar qur; şagird vəziyyəti təhlil edib düzgün qərar, izah və ya həll yolunu seçsin.",
+      reasoning: "Səbəb-nəticə, müqayisə, məntiqi təhlil və çoxmərhələli düşünmə tələb edən suallar yarat.",
+      application: "Biliklərin praktik tətbiqini yoxla; fənnə uyğun gündəlik həyat, laboratoriya, hesablama, xəritə, kod və ya problem həlli nümunələrindən istifadə et."
+    };
     const prompt = isListening
-      ? `Create an original English listening exercise for CEFR ${level}. Return ONLY valid JSON with keys title, level, passage, questions. passage must be a natural spoken English passage of 100-160 words. questions must contain ${count === "10" ? 5 : 3} multiple-choice comprehension questions, each with question, exactly four options, answer as zero-based integer 0-3, and a short explanation. Use varied details, inference and gist. Ensure the correct answer is unambiguous. Do not include markdown.`
-      : `Create ${count} original multiple-choice practice questions for subject "${subject}" at level ${level}. Return ONLY valid JSON with keys title, level, questions. Each question must have question, exactly four options, answer as zero-based integer 0-3, and a short explanation. Make questions varied and educational, avoid duplicates, and ensure exactly one unambiguous correct answer. Match terminology, facts, notation and examples to the selected subject and level. For maths, physics and chemistry, use clear notation and solvable values; for history and geography, use accurate dates and place names; for languages and literature, test grammar, vocabulary and comprehension. Keep explanations concise and educational. Do not include markdown.`;
+      ? "İngilis dili üzrə CEFR " + level + " səviyyəsində dinləmə tapşırığı yarat. BÜTÜN SUALLAR, SUAL CÜMLƏLƏRİ, CAVAB VARİANTLARI VƏ İZAH AZƏRBAYCAN DİLİNDƏ OLMALIDIR. Yalnız passage mətni təbii ingilis dilində, 100-160 söz olsun. " + (count === "10" ? 5 : Number(count)) + " çoxseçimli anlama sualı yarat; suallara əsas fikir, konkret detal, nəticə çıxarma və danışanın məqsədini daxil et. JSON açarları title, level, passage, questions. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və Azərbaycan dilində qısa explanation olsun. Yalnız JSON qaytar, markdown yazma."
+      : "Fənn: " + subject + ". Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. BÜTÜN sualların dili Azərbaycan dili olmalıdır: sual, cavab variantları, mətn, situasiya və izah Azərbaycan dilində yazılsın. İngilis dili fənnində yalnız yoxlanılan ingilis sözü, ifadə və ya cümlə ingiliscə ola bilər. Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində Azərbaycan dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və Azərbaycan dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
+
     try {
       const response = await fetch(CORE + "/v1/public-chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt + " Output JSON only." }) });
       if (!response.ok) throw new Error(response.status === 429 ? "AI sorğuları çox sıxdır. Bir az sonra yenidən yoxla." : "AI xidmətinə qoşulmaq mümkün olmadı.");
@@ -115,18 +126,18 @@ export default function XyrinAcademy() {
   }
 
   return <main className="academy-page">
-    <header className="academy-top"><a href="/" className="academy-brand"><span className="academy-mark">X</span><span>XYRIN <small>ACADEMY / LEARNING SYSTEM</small></span></a><span className="academy-status"><i/> AI QUESTION ENGINE</span></header>
+    <header className="academy-top"><a href="/" className="academy-brand"><span className="academy-mark">X</span><span>XYRIN <small>ACADEMY / LEARNING SYSTEM</small></span></a><span className="academy-status"><i/> AZƏRBAYCAN DİLLİ SUAL MÜHƏRRİKİ</span></header>
     <section className="academy-hero"><div className="academy-orbit"><BookOpen size={29}/></div><div className="academy-eyebrow">XYRIN EMPIRE · KNOWLEDGE DIVISION</div><h1>Learn beyond<br/><em>the limits.</em></h1><p>AI ilə yeni tapşırıqlar yarat, biliklərini yoxla və ingilis dilində listening məşqləri et.</p></section>
     <section className="academy-workspace">
       <div className="academy-config">
-        <div className="academy-section-label"><Sparkles size={15}/> PRACTICE GENERATOR</div>
+        <div className="academy-section-label"><Sparkles size={15}/> AĞILLI TAPŞIRIQ YARADICISI</div>
         <div className="academy-field"><label>ÖYRƏNMƏ MODU</label><div className="academy-mode-grid">
-          <button className={mode==="practice"?"active":""} onClick={()=>{setMode("practice");setSubject("English");stopAudio();}}><BookOpen/> Practice</button>
+          <button className={mode==="practice"?"active":""} onClick={()=>{setMode("practice");setSubject("İngilis dili");stopAudio();}}><BookOpen/> Practice</button>
           <button className={mode==="listening"?"active":""} onClick={()=>{setMode("listening");setSubject("English");stopAudio();}}><Headphones/> English Listening</button>
         </div></div>
         {mode==="practice"&&<div className="academy-field"><label>FƏNN</label><select value={subject} onChange={e=>setSubject(e.target.value as typeof subject)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></div>}
         <div className="academy-field"><label>{mode==="listening"?"ENGLISH LEVEL":"ÇƏTİNLİK SƏVİYYƏSİ"}</label><select value={level} onChange={e=>setLevel(e.target.value)}>{(mode==="listening"?["A1","A2","B1","B2","C1"]:["Beginner","Intermediate","Advanced","Grade 9"]).map(x=><option key={x}>{x}</option>)}</select></div>
-        {mode==="practice"&&<div className="academy-field"><label>SUALLARIN SAYI</label><select value={count} onChange={e=>setCount(e.target.value)}><option value="5">5 sual</option><option value="10">10 sual</option></select></div>}
+        {mode==="practice"&&<div className="academy-field"><label>SUAL FORMATLARI</label><select value={questionStyle} onChange={e=>setQuestionStyle(e.target.value as QuestionStyle)}><option value="mixed">Qarışıq — bütün uyğun növlər</option><option value="test">Klassik test</option><option value="reading">Mətn üzrə suallar</option><option value="scenario">Situasiya və qərarvermə</option><option value="reasoning">Məntiqi təhlil</option><option value="application">Praktik tətbiq</option></select></div><div className="academy-field"><label>SUALLARIN SAYI</label><select value={count} onChange={e=>setCount(e.target.value)}><option value="5">5 sual</option><option value="10">10 sual</option><option value="15">15 sual</option><option value="20">20 sual</option></select></div>}
         <button className="academy-generate" onClick={generate} disabled={busy}>{busy?<LoaderCircle className="spin"/>:<Sparkles/>}{busy?"AI hazırlayır...":"Yeni tapşırıqlar yarat"}<ArrowRight/></button>
         {error&&<div className="academy-error">{error}</div>}
         <p className="academy-footnote">Suallar hər sorğuda AI tərəfindən yenidən yaradılır. Cavabları göndərməzdən əvvəl özün düşün.</p>
@@ -135,9 +146,9 @@ export default function XyrinAcademy() {
         {!set&&!busy&&<div className="academy-empty"><div><AudioLines size={32}/></div><h2>Yeni bilik səyahətinə başla</h2><p>Soldan fənni və səviyyəni seç, sonra AI-dan fərdi tapşırıq yaratmasını istə.</p><span>XYRIN INTELLIGENCE / ACADEMY</span></div>}
         {busy&&<div className="academy-empty"><LoaderCircle className="spin" size={34}/><h2>Tapşırıqlar hazırlanır</h2><p>AI yeni və fərqli suallar tərtib edir...</p></div>}
         {set&&!busy&&<div className="academy-set">
-          <div className="academy-set-head"><div><span className="academy-eyebrow">GENERATED BY XYRIN AI</span><h2>{set.title}</h2><p>{set.level} · {set.questions.length} sual</p></div><button onClick={generate} title="Yeni suallar yarat"><RefreshCw size={16}/> Yenilə</button></div>
+          <div className="academy-set-head"><div><span className="academy-eyebrow">XYRIN AI TƏRƏFİNDƏN YARADILIB</span><h2>{set.title}</h2><p>{set.level} · {set.questions.length} sual</p></div><button onClick={generate} title="Yeni suallar yarat"><RefreshCw size={16}/> Yenilə</button></div>
           {mode==="listening"&&set.passage&&<div className="academy-listening"><div className="academy-listening-head"><span><Headphones size={17}/> LISTENING PASSAGE</span><button onClick={playAudio}>{speaking?<Pause/>:<Play/>}{speaking?"Dayandır":"Dinlə"}</button></div><p>{set.passage}</p><small><Volume2 size={13}/> English · US voice · 0.88×</small></div>}
-          <div className="academy-question-list">{set.questions.map((q,i)=><article className="academy-question" key={i}><div className="academy-question-title"><span>{String(i+1).padStart(2,"0")}</span><h3>{q.question}</h3></div><div className="academy-options">{q.options.map((option,j)=><button key={j} disabled={revealed} className={answers[i]===j?"selected":revealed&&q.answer===j?"correct":revealed&&answers[i]===j?"incorrect":""} onClick={()=>setAnswers(prev=>({...prev,[i]:j}))}><b>{String.fromCharCode(65+j)}</b>{option}{revealed&&q.answer===j&&<CheckCircle2/>}</button>)}</div>{revealed&&<div className="academy-explanation"><b>{answers[i]===q.answer?"DÜZGÜN":"DOĞRU CAVAB: "+String.fromCharCode(65+q.answer)}</b><p>{q.explanation}</p></div>}</article>)}</div>
+          {mode==="practice"&&set.passage&&<div className="academy-listening"><div className="academy-listening-head"><span><BookOpen size={17}/> MƏTN / TAPŞIRIQ KONTEKSTİ</span></div><p>{set.passage}</p></div>}<div className="academy-question-list">{set.questions.map((q,i)=><article className="academy-question" key={i}><div className="academy-question-title"><span>{String(i+1).padStart(2,"0")}</span><h3>{q.question}</h3></div><div className="academy-options">{q.options.map((option,j)=><button key={j} disabled={revealed} className={answers[i]===j?"selected":revealed&&q.answer===j?"correct":revealed&&answers[i]===j?"incorrect":""} onClick={()=>setAnswers(prev=>({...prev,[i]:j}))}><b>{String.fromCharCode(65+j)}</b>{option}{revealed&&q.answer===j&&<CheckCircle2/>}</button>)}</div>{revealed&&<div className="academy-explanation"><b>{answers[i]===q.answer?"DÜZGÜN":"DOĞRU CAVAB: "+String.fromCharCode(65+q.answer)}</b><p>{q.explanation}</p></div>}</article>)}</div>
           <div className="academy-submit"><span>{Object.keys(answers).length}/{set.questions.length} cavab seçilib</span>{!revealed?<button onClick={()=>setRevealed(true)} disabled={Object.keys(answers).length!==set.questions.length}>Nəticəni yoxla <ArrowRight/></button>:<><strong>{score}/{set.questions.length} düzgün</strong><button onClick={generate}><RefreshCw/> Yeni suallar</button></>}</div>
           {revealed&&<button className="academy-reset" onClick={()=>{setAnswers({});setRevealed(false);}}>Yenidən cavabla</button>}
         </div>}
