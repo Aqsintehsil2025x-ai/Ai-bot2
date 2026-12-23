@@ -6,7 +6,13 @@ type Mode = "practice" | "listening";
 type Question = { question: string; options: string[]; answer: number; explanation: string };
 type GeneratedSet = { title: string; level: string; passage?: string; questions: Question[] };
 const CORE = window.location.hostname === "xyrin-empire-web.onrender.com" ? "https://xyrin-agent-core-5wk7.onrender.com" : "";
-const SUBJECTS = ["English", "Azərbaycan dili", "Riyaziyyat", "Ümumi bilik"] as const;
+const SUBJECTS = [
+  "English", "Azərbaycan dili", "Riyaziyyat", "Ümumi bilik",
+  "Fizika", "Kimya", "Biologiya", "Tarix", "Coğrafiya", "İnformatika",
+  "Kompüter elmləri", "Ədəbiyyat", "Məntiq", "Astronomiya", "İqtisadiyyat",
+  "Vətəndaşlıq və hüquq", "Türk dili", "Rus dili", "Alman dili", "Fransız dili",
+  "İspan dili", "İncəsənət", "Musiqi", "Texnologiya", "Ekologiya"
+] as const;
 
 function escapeJsonControlCharacters(input: string): string {
   let output = "";
@@ -87,7 +93,7 @@ export default function XyrinAcademy() {
     const isListening = mode === "listening";
     const prompt = isListening
       ? `Create an original English listening exercise for CEFR ${level}. Return ONLY valid JSON with keys title, level, passage, questions. passage must be a natural spoken English passage of 100-160 words. questions must contain ${count === "10" ? 5 : 3} multiple-choice comprehension questions, each with question, exactly four options, answer as zero-based integer 0-3, and a short explanation. Use varied details, inference and gist. Ensure the correct answer is unambiguous. Do not include markdown.`
-      : `Create ${count} original multiple-choice practice questions for subject "${subject}" at level ${level}. Return ONLY valid JSON with keys title, level, questions. Each question must have question, exactly four options, answer as zero-based integer 0-3, and a short explanation. Make questions varied and educational, avoid duplicates, ensure exactly one unambiguous correct answer. For maths show clear notation and keep explanations concise. Do not include markdown.`;
+      : `Create ${count} original multiple-choice practice questions for subject "${subject}" at level ${level}. Return ONLY valid JSON with keys title, level, questions. Each question must have question, exactly four options, answer as zero-based integer 0-3, and a short explanation. Make questions varied and educational, avoid duplicates, and ensure exactly one unambiguous correct answer. Match terminology, facts, notation and examples to the selected subject and level. For maths, physics and chemistry, use clear notation and solvable values; for history and geography, use accurate dates and place names; for languages and literature, test grammar, vocabulary and comprehension. Keep explanations concise and educational. Do not include markdown.`;
     try {
       const response = await fetch(CORE + "/v1/public-chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt + " Output JSON only." }) });
       if (!response.ok) throw new Error(response.status === 429 ? "AI sorğuları çox sıxdır. Bir az sonra yenidən yoxla." : "AI xidmətinə qoşulmaq mümkün olmadı.");
