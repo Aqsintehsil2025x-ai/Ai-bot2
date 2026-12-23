@@ -812,7 +812,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
                     }
                 }
             }
-        }
+        };
 
         let (gemini_result, nvidia_result) = tokio::join!(
             ask_gemini(state, &gemini_task, is_emperor),
