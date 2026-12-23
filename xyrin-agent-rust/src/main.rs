@@ -718,9 +718,25 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
         );
         match (gemini_result, nvidia_result) {
             (Ok(gemini), Ok(nvidia)) if is_json_task => {
-                let selected = if primary == Provider::Gemini { gemini } else { nvidia };
-                info!("Gemini and five NVIDIA models completed structured generation concurrently");
-                return Ok((selected, primary));
+                let gemini_json = gemini.find('{').and_then(|start| gemini.rfind('}').map(|end| (start, end)))
+                    .filter(|(start, end)| start <= end)
+                    .map(|(start, end)| &gemini[start..=end])
+                    .filter(|json| serde_json::from_str::<serde_json::Value>(json).is_ok());
+                let nvidia_json = nvidia.find('{').and_then(|start| nvidia.rfind('}').map(|end| (start, end)))
+                    .filter(|(start, end)| start <= end)
+                    .map(|(start, end)| &nvidia[start..=end])
+                    .filter(|json| serde_json::from_str::<serde_json::Value>(json).is_ok());
+                let selected = if primary == Provider::Gemini {
+                    gemini_json.or(nvidia_json)
+                } else {
+                    nvidia_json.or(gemini_json)
+                };
+                if let Some(json) = selected {
+                    info!("Gemini and NVIDIA completed structured generation; selected valid JSON");
+                    let provider = if json == gemini_json.unwrap_or("") { Provider::Gemini } else { Provider::Nvidia };
+                    return Ok((json.to_string(), provider));
+                }
+                return Err("Both AI providers returned incomplete or invalid JSON".to_string());
             }
             (Ok(gemini), Ok(nvidia)) => {
                 let combined = format!("## Gemini — Ana yanıt\n{}\n\n{}", gemini.chars().take(1700).collect::<String>(), nvidia);
@@ -996,6 +1012,13 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
         let text = candidate.content.and_then(|c| c.parts)
             .unwrap_or_default().into_iter().filter_map(|p| p.text).collect::<Vec<_>>().join("\n").trim().to_string();
         if text.is_empty() { return Err("Gemini returned an empty response".to_string()); }
+        if prompt.to_ascii_lowercase().contains("json") {
+            let json_slice = text.find('{').and_then(|start| text.rfind('}').map(|end| (start, end)))
+                .filter(|(start, end)| start <= end).map(|(start, end)| &text[start..=end]);
+            if !json_slice.is_some_and(|json| serde_json::from_str::<serde_json::Value>(json).is_ok()) {
+                return Err("Gemini returned incomplete or invalid JSON; trying fallback model".to_string());
+            }
+        }
         return Ok(text.chars().take(MAX_REPLY_CHARS).collect());
     }
     Err(last_error.unwrap_or_else(|| "Gemini request failed".to_string()))
