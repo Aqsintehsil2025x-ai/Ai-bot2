@@ -107,7 +107,7 @@ function extractJson(raw: string, expectedCount: number): GeneratedSet {
 
 export default function XyrinAcademy() {
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>("Azərbaycan dili");
-  const [level, setLevel] = useState("9-cu sinif");\n  const [topic, setTopic] = useState("");\n  const [customTopic, setCustomTopic] = useState("");
+  const [level, setLevel] = useState("9-cu sinif");\n  const [topic, setTopic] = useState(LANGUAGE_TOPICS["Azərbaycan dili"][0]);\n  const [customTopic, setCustomTopic] = useState("");
   const [questionStyle, setQuestionStyle] = useState<QuestionStyle>("mixed");
   const [mode, setMode] = useState<Mode>("practice");
   const [count, setCount] = useState("10");
