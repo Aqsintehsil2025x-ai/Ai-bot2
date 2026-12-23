@@ -376,11 +376,11 @@ async fn main() {
 fn configured_nvidia_models() -> Vec<String> {
     // Override with a comma-separated NVIDIA_MODELS value in Render.
     let defaults = [
-        "deepseek-ai/deepseek-v4-flash",
-        "meta/llama-3.3-70b-instruct",
-        "nvidia/nemotron-3-super-120b-a12b",
-        "qwen/qwen3-next-80b-a3b-instruct",
-        "mistralai/mistral-nemotron",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "z-ai/glm-5.3-flash",
+        "nvidia/nemotron-3.5-bolt-e4b",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "stepfun-ai/step-5-preview",
     ];
     let configured = nonempty_env("NVIDIA_MODELS")
         .map(|value| value.split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect::<Vec<_>>())
@@ -952,9 +952,34 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
         generation_config: GenerationConfig { max_output_tokens, temperature: 0.35 },
     };
     let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent", state.gemini_model);
-    let response = state.http.post(url).header("x-goog-api-key", api_key).json(&request).send().await.map_err(|e| e.to_string())?;
-    if !response.status().is_success() { return Err(format!("Gemini returned HTTP {}", response.status())); }
-    let body: GeminiResponse = response.json().await.map_err(|e| e.to_string())?;
+    let mut last_error = None;
+    for attempt in 0..3 {
+        let response = match state.http.post(&url).header("x-goog-api-key", api_key).json(&request).send().await {
+            Ok(response) => response,
+            Err(error) => {
+                last_error = Some(format!("Gemini network error: {error}"));
+                if attempt < 2 { tokio::time::sleep(Duration::from_millis(700 * (attempt + 1) as u64)).await; continue; }
+                break;
+            }
+        };
+        if !response.status().is_success() {
+            let status = response.status();
+            let detail = response.text().await.unwrap_or_default();
+            let detail: String = detail.chars().take(700).collect();
+            last_error = Some(format!("Gemini HTTP {status}: {detail}"));
+            if (status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS) && attempt < 2 {
+                tokio::time::sleep(Duration::from_millis(700 * (attempt + 1) as u64)).await;
+                continue;
+            }
+            return Err(last_error.unwrap());
+        }
+        let body: GeminiResponse = response.json().await.map_err(|e| format!("Gemini response parse error: {e}"))?;
+        let text = body.candidates.and_then(|mut c| c.drain(..).next()).and_then(|c| c.content).and_then(|c| c.parts)
+            .unwrap_or_default().into_iter().filter_map(|p| p.text).collect::<Vec<_>>().join("\n").trim().to_string();
+        if text.is_empty() { return Err("Gemini returned an empty response".to_string()); }
+        return Ok(text.chars().take(MAX_REPLY_CHARS).collect());
+    }
+    return Err(last_error.unwrap_or_else(|| "Gemini request failed".to_string()));
     let text = body.candidates.and_then(|mut c| c.drain(..).next()).and_then(|c| c.content).and_then(|c| c.parts)
         .unwrap_or_default().into_iter().filter_map(|p| p.text).collect::<Vec<_>>().join("\n").trim().to_string();
     if text.is_empty() { return Err("Gemini returned an empty response".to_string()); }
@@ -982,12 +1007,17 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
         match state.http.post(&state.nvidia_base_url).bearer_auth(api_key).json(&request).send().await {
             Ok(result) if result.status().is_server_error() || result.status() == StatusCode::TOO_MANY_REQUESTS => {
                 let status = result.status();
-                if attempt == 1 { return Err(format!("NVIDIA NIM returned HTTP {} after retry", status)); }
-                last_error = Some(format!("NVIDIA NIM returned HTTP {}", status));
+                let detail = result.text().await.unwrap_or_default();
+                let detail: String = detail.chars().take(700).collect();
+                if attempt == 1 { return Err(format!("NVIDIA NIM HTTP {status} after retry: {detail}")); }
+                last_error = Some(format!("NVIDIA NIM HTTP {status}: {detail}"));
                 tokio::time::sleep(Duration::from_millis(650)).await;
             }
             Ok(result) if !result.status().is_success() => {
-                return Err(format!("NVIDIA NIM returned HTTP {}", result.status()));
+                let status = result.status();
+                let detail = result.text().await.unwrap_or_default();
+                let detail: String = detail.chars().take(700).collect();
+                return Err(format!("NVIDIA NIM HTTP {status}: {detail}"));
             }
             Ok(result) => { response = Some(result); break; }
             Err(err) => {
