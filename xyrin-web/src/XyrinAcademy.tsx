@@ -46,7 +46,7 @@ function parseJsonResponse(raw: string): any {
   }
 }
 
-function extractJson(raw: string): GeneratedSet {
+function extractJson(raw: string, expectedCount: number): GeneratedSet {
   const cleaned = raw.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
   const start = cleaned.indexOf("{");
   if (start < 0) throw new Error("AI cavabında tapşırıq məlumatı tapılmadı. Yenidən cəhd et.");
@@ -71,7 +71,7 @@ function extractJson(raw: string): GeneratedSet {
   let data: any;
   try { data = JSON.parse(jsonText); }
   catch { throw new Error("AI cavabının formatı düzgün deyil. Yenidən yarat düyməsini yoxla."); }
-  if (!Array.isArray(data.questions) || data.questions.length < 3) throw new Error("AI kifayət qədər sual hazırlamadı.");
+  if (!Array.isArray(data.questions) || data.questions.length !== expectedCount) throw new Error(`AI ${expectedCount} sual əvəzinə ${Array.isArray(data.questions) ? data.questions.length : 0} sual hazırladı. Yenidən yarat.`);
   const questions = data.questions.slice(0, 20).map((q: any) => ({
     question: String(q.question || ""),
     options: Array.isArray(q.options) ? q.options.slice(0, 4).map(String) : [],
@@ -114,13 +114,13 @@ export default function XyrinAcademy() {
       : "Fənn: " + subject + ". Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. BÜTÜN sualların dili Azərbaycan dili olmalıdır: sual, cavab variantları, mətn, situasiya və izah Azərbaycan dilində yazılsın. İngilis dili fənnində yalnız yoxlanılan ingilis sözü, ifadə və ya cümlə ingiliscə ola bilər. Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində Azərbaycan dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və Azərbaycan dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
 
     try {
-      let generated: GeneratedSet | null = null;
+      const expectedCount = isListening ? (count === "10" ? 5 : Number(count)) : Number(count);\n      let generated: GeneratedSet | null = null;
       let lastFailure: unknown = null;
       // One automatic recovery attempt protects the learner from transient truncation or malformed JSON.
       for (let attempt = 0; attempt < 2 && !generated; attempt++) {
         const retryInstruction = attempt === 0
           ? ""
-          : "\\nƏVVƏLKİ CƏHD TAMAMLANMADI. İndi daha yığcam, lakin bütün tələb olunan sualları ehtiva edən JSON yarat. Hər izahı maksimum 1 cümlə saxla. JSON-u son bağlanan mötərizəyədək tam bitir. Yalnız JSON qaytar.";
+          : "\nƏVVƏLKİ CƏHD TAMAMLANMADI. İndi daha yığcam, lakin bütün tələb olunan sualları ehtiva edən JSON yarat. Hər izahı maksimum 1 cümlə saxla. JSON-u son bağlanan mötərizəyədək tam bitir. Yalnız JSON qaytar.";
         const response = await fetch(CORE + "/v1/public-chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -139,7 +139,7 @@ export default function XyrinAcademy() {
         const responseText = await response.text();
         const data = parseJsonResponse(responseText);
         try {
-          generated = extractJson(data.content || "");
+          generated = extractJson(data.content || "", expectedCount);
         } catch (error) {
           lastFailure = error;
         }
