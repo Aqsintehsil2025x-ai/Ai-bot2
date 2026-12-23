@@ -24,7 +24,7 @@ function escapeJsonControlCharacters(input: string): string {
     }
     output += char;
     if (inString && escaped) escaped = false;
-    else if (inString && char === "\\\\") escaped = true;
+    else if (inString && char === "\\") escaped = true;
     else if (char === '"') inString = !inString;
   }
   return output;
@@ -42,7 +42,7 @@ function extractJson(raw: string): GeneratedSet {
     const char = cleaned[i];
     if (inString) {
       if (escaped) escaped = false;
-      else if (char === "\\\\") escaped = true;
+      else if (char === "\\") escaped = true;
       else if (char === '"') inString = false;
       continue;
     }
