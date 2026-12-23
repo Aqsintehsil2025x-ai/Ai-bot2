@@ -383,11 +383,11 @@ fn configured_nvidia_models() -> Vec<String> {
     // NVIDIA-hosted Free Endpoint models verified in the NVIDIA Build catalog.
     // Per-model limits vary and are enforced by NVIDIA; this is not a guaranteed RPM quota.
     let defaults = [
-        "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "nvidia/nemotron-3-ultra-550b-a55b",
-        "nvidia/nemotron-3-super-120b-a12b",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "nvidia/nemotron-3.5-bolt-e4b",
     ];
     let configured = nonempty_env("NVIDIA_MODELS")
         .map(|value| value.split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect::<Vec<_>>())
@@ -1207,6 +1207,28 @@ fn api_error(status: StatusCode, message: &str) -> Response {
 mod tests {
     use super::*;
 
+
+    #[test]
+    fn extracts_complete_json_with_braces_inside_strings() {
+        let raw = r#"prefix {"title":"Test {A}","questions":[{"question":"Mötərizə } mətn içində","options":["A","B","C","D"],"answer":1,"explanation":"İzah"}]} suffix"#;
+        let extracted = extract_valid_json_object(raw).expect("valid JSON object");
+        let value: serde_json::Value = serde_json::from_str(extracted).unwrap();
+        assert_eq!(value["title"], "Test {A}");
+        assert!(valid_academy_payload(&value));
+    }
+
+    #[test]
+    fn rejects_incomplete_academy_question_schema() {
+        let value = serde_json::json!({
+            "questions": [{
+                "question": "Sual?",
+                "options": ["A", "B", "C"],
+                "answer": 1,
+                "explanation": "İzah"
+            }]
+        });
+        assert!(!valid_academy_payload(&value));
+    }
 
     #[test]
     fn conversation_context_keeps_recent_turns_and_current_prompt() {
