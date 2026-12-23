@@ -979,11 +979,7 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
         if text.is_empty() { return Err("Gemini returned an empty response".to_string()); }
         return Ok(text.chars().take(MAX_REPLY_CHARS).collect());
     }
-    return Err(last_error.unwrap_or_else(|| "Gemini request failed".to_string()));
-    let text = body.candidates.and_then(|mut c| c.drain(..).next()).and_then(|c| c.content).and_then(|c| c.parts)
-        .unwrap_or_default().into_iter().filter_map(|p| p.text).collect::<Vec<_>>().join("\n").trim().to_string();
-    if text.is_empty() { return Err("Gemini returned an empty response".to_string()); }
-    Ok(text.chars().take(MAX_REPLY_CHARS).collect())
+    Err(last_error.unwrap_or_else(|| "Gemini request failed".to_string()))
 }
 
 async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_override: Option<&str>) -> Result<String, String> {
