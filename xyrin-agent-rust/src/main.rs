@@ -861,10 +861,12 @@ fn authorized(state: &AppState, headers: &HeaderMap) -> bool {
 
 async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<String, String> {
     let api_key = state.gemini_api_key.as_deref().ok_or_else(|| "Gemini API key missing".to_string())?;
+    // Structured outputs (for example Academy question sets) need more room than chat replies.
+    let max_output_tokens = if prompt.to_ascii_lowercase().contains("json") { 2400 } else { 900 };
     let request = GeminiRequest {
         system_instruction: GeminiContent { role: None, parts: vec![GeminiPart { text: system_prompt_for(is_emperor) }] },
         contents: vec![GeminiContent { role: Some("user"), parts: vec![GeminiPart { text: prompt.to_string() }] }],
-        generation_config: GenerationConfig { max_output_tokens: 900, temperature: 0.35 },
+        generation_config: GenerationConfig { max_output_tokens, temperature: 0.35 },
     };
     let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent", state.gemini_model);
     let response = state.http.post(url).header("x-goog-api-key", api_key).json(&request).send().await.map_err(|e| e.to_string())?;
@@ -878,13 +880,15 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
 
 async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_override: Option<&str>) -> Result<String, String> {
     let api_key = state.nvidia_api_key.as_deref().ok_or_else(|| "NVIDIA API key missing".to_string())?;
+    // Keep JSON responses complete; ordinary chat remains on the smaller output budget.
+    let max_tokens = if prompt.to_ascii_lowercase().contains("json") { 2400 } else { 900 };
     let request = NvidiaRequest {
         model: model_override.filter(|model| !model.trim().is_empty()).unwrap_or(&state.nvidia_model).to_string(),
         messages: vec![
             NvidiaMessage { role: "system", content: system_prompt_for(is_emperor) },
             NvidiaMessage { role: "user", content: prompt.to_string() },
         ],
-        max_tokens: 900,
+        max_tokens,
         temperature: 0.35,
         stream: false,
     };
