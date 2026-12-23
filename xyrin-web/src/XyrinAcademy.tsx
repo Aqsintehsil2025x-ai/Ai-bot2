@@ -19,7 +19,16 @@ const SUBJECT_LANGUAGE: Record<string, { name: string; speech: string }> = {
 function contentLanguage(subject: string) {
   return SUBJECT_LANGUAGE[subject] || { name: "Azərbaycan dili", speech: "az-AZ" };
 }
-const SUBJECTS = [
+const LANGUAGE_TOPICS: Record<string, string[]> = {
+  "Azərbaycan dili": ["İsim", "Sifət", "Say", "Əvəzlik", "Feil", "Zərf", "Qoşma", "Bağlayıcı", "Ədat", "Modal sözlər", "Nida", "Söz birləşmələri", "Cümlə üzvləri", "Sadə cümlə", "Mürəkkəb cümlə", "Mübtəda və xəbər", "İsmin halları", "Mənsubiyyət şəkilçiləri", "Söz yaradıcılığı", "Orfoqrafiya", "Durğu işarələri", "Leksika və frazeologiya", "Fonetik təhlil", "Mətn və üslub"],
+  "İngilis dili": ["Nouns", "Pronouns", "Articles", "Adjectives", "Adverbs", "Verbs", "Tenses", "Modal verbs", "Prepositions", "Conjunctions", "Conditionals", "Passive voice", "Reported speech", "Gerunds and infinitives", "Relative clauses", "Word formation", "Phrasal verbs", "Vocabulary", "Reading comprehension", "Writing"],
+  "Türk dili": ["İsim", "Sıfat", "Zamir", "Zarf", "Fiil", "Fiilimsiler", "İsim tamlaması", "Sıfat tamlaması", "Çekim ekleri", "Yapım ekleri", "Cümle ögeleri", "Cümle türleri", "Ses bilgisi", "Yazım kuralları", "Noktalama işaretleri", "Sözcükte anlam", "Cümlede anlam", "Paragraf"],
+  "Rus dili": ["Имя существительное", "Имя прилагательное", "Глагол", "Местоимение", "Наречие", "Падежи", "Спряжение глаголов", "Виды глагола", "Времена глагола", "Предлоги", "Союзы", "Причастие", "Деепричастие", "Синтаксис", "Пунктуация", "Орфография", "Лексика", "Работа с текстом"],
+  "Alman dili": ["Nomen", "Artikel", "Pronomen", "Adjektive", "Adverbien", "Verben", "Präsens", "Perfekt", "Präteritum", "Modalverben", "Kasus", "Präpositionen", "Satzbau", "Nebensätze", "Passiv", "Wortschatz", "Leseverstehen"],
+  "Fransız dili": ["Les noms", "Les articles", "Les pronoms", "Les adjectifs", "Les adverbes", "Les verbes", "Le présent", "Le passé composé", "L'imparfait", "Le futur", "Les prépositions", "La négation", "Les pronoms relatifs", "La syntaxe", "Le vocabulaire", "La compréhension écrite"],
+  "İspan dili": ["Sustantivos", "Artículos", "Pronombres", "Adjetivos", "Adverbios", "Verbos", "Presente", "Pretérito", "Futuro", "Ser y estar", "Preposiciones", "Subjuntivo", "Oraciones", "Vocabulario", "Comprensión lectora"]
+};
+\nconst SUBJECTS = [
   "Azərbaycan dili", "İngilis dili", "Riyaziyyat", "Ümumi bilik",
   "Fizika", "Kimya", "Biologiya", "Tarix", "Coğrafiya", "İnformatika",
   "Kompüter elmləri", "Ədəbiyyat", "Məntiq", "Astronomiya", "İqtisadiyyat",
@@ -98,7 +107,7 @@ function extractJson(raw: string, expectedCount: number): GeneratedSet {
 
 export default function XyrinAcademy() {
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>("Azərbaycan dili");
-  const [level, setLevel] = useState("9-cu sinif");
+  const [level, setLevel] = useState("9-cu sinif");\n  const [topic, setTopic] = useState("");\n  const [customTopic, setCustomTopic] = useState("");
   const [questionStyle, setQuestionStyle] = useState<QuestionStyle>("mixed");
   const [mode, setMode] = useState<Mode>("practice");
   const [count, setCount] = useState("10");
@@ -121,13 +130,13 @@ export default function XyrinAcademy() {
       reasoning: "Səbəb-nəticə, müqayisə, məntiqi təhlil və çoxmərhələli düşünmə tələb edən suallar yarat.",
       application: "Biliklərin praktik tətbiqini yoxla; fənnə uyğun gündəlik həyat, laboratoriya, hesablama, xəritə, kod və ya problem həlli nümunələrindən istifadə et."
     };
-    const language = isListening ? contentLanguage("İngilis dili") : contentLanguage(subject);
+    const language = isListening ? contentLanguage("İngilis dili") : contentLanguage(subject);\n    const selectedTopic = customTopic.trim() || topic;
     const languageRule = language.name === "Azərbaycan dili"
       ? "Bütün yaradılmış mətnlər Azərbaycan dilində olsun."
       : `BÜTÜN YARADILMIŞ MƏZMUN TAMAMİLƏ ${language.name.toUpperCase()} DİLİNDƏ OLMALIDIR: title, passage, sual cümlələri, cavab variantları, situasiyalar və izahlar. Azərbaycan dilində sual və ya izah yazma. Dilin təbii qrammatikasından və həmin dilə aid terminologiyadan istifadə et.`;
     const prompt = isListening
       ? "İngilis dili üzrə CEFR " + level + " səviyyəsində dinləmə tapşırığı yarat. " + languageRule + " Passage təbii ingilis dilində, 100-160 söz olsun. " + (count === "10" ? 5 : Number(count)) + " çoxseçimli anlama sualı yarat; suallara əsas fikir, konkret detal, nəticə çıxarma və danışanın məqsədini daxil et. JSON açarları title, level, passage, questions. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və ingilis dilində qısa explanation olsun. Yalnız JSON qaytar, markdown yazma."
-      : "Fənn: " + subject + ". Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. " + languageRule + " Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində " + language.name + " dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və " + language.name + " dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
+      : "Fənn: " + subject + ". " + (selectedTopic ? "Mövzu: " + selectedTopic + ". YALNIZ bu mövzu üzrə suallar hazırla; başqa mövzulara keçmə. " : "") + "Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. " + languageRule + " Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində " + language.name + " dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və " + language.name + " dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
 
     try {
       const expectedCount = isListening ? (count === "10" ? 5 : Number(count)) : Number(count);
@@ -188,7 +197,7 @@ export default function XyrinAcademy() {
           <button className={mode==="practice"?"active":""} onClick={()=>{setMode("practice");stopAudio();}}><BookOpen/> Məşq</button>
           <button className={mode==="listening"?"active":""} onClick={()=>{setMode("listening");setSubject("İngilis dili");stopAudio();}}><Headphones/> İngilis dili — dinləmə</button>
         </div></div>
-        {mode==="practice"&&<div className="academy-field"><label>FƏNN</label><select value={subject} onChange={e=>setSubject(e.target.value as typeof subject)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></div>}
+        {mode==="practice"&&<div className="academy-field"><label>FƏNN</label><select value={subject} onChange={e=>{const next=e.target.value as typeof subject;setSubject(next);setTopic(LANGUAGE_TOPICS[next]?.[0]||"");setCustomTopic("");}}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></div>}\n        {mode==="practice"&&LANGUAGE_TOPICS[subject]&&<div className="academy-field academy-topic-field"><label>MÖVZU SEÇ — {subject.toLocaleUpperCase("az-AZ")}</label><select value={topic} onChange={e=>{setTopic(e.target.value);setCustomTopic("");}}>{LANGUAGE_TOPICS[subject].map(t=><option key={t} value={t}>{t}</option>)}</select><input aria-label="Öz mövzunu yaz" value={customTopic} onChange={e=>setCustomTopic(e.target.value)} placeholder="Və ya başqa mövzunu özün yaz..." /><small>Seçdiyin mövzu üzrə ayrıca suallar hazırlanacaq.</small></div>}
         <div className="academy-field"><label>{mode==="listening"?"İNGİLİS DİLİ SƏVİYYƏSİ":"ÇƏTİNLİK SƏVİYYƏSİ"}</label><select value={level} onChange={e=>setLevel(e.target.value)}>{(mode==="listening"?["A1","A2","B1","B2","C1"]:["Başlanğıc","Orta","Yüksək","9-cu sinif"]).map(x=><option key={x}>{x}</option>)}</select></div>
         {mode==="practice"&&<><div className="academy-field"><label>SUAL FORMATLARI</label><select value={questionStyle} onChange={e=>setQuestionStyle(e.target.value as QuestionStyle)}><option value="mixed">Qarışıq — bütün uyğun növlər</option><option value="test">Klassik test</option><option value="reading">Mətn üzrə suallar</option><option value="scenario">Situasiya və qərarvermə</option><option value="reasoning">Məntiqi təhlil</option><option value="application">Praktik tətbiq</option></select></div><div className="academy-field"><label>SUALLARIN SAYI</label><select value={count} onChange={e=>setCount(e.target.value)}><option value="5">5 sual</option><option value="10">10 sual</option><option value="15">15 sual</option><option value="20">20 sual</option></select></div></>}
         <button className="academy-generate" onClick={generate} disabled={busy}>{busy?<LoaderCircle className="spin"/>:<Sparkles/>}{busy?"AI hazırlayır...":"Yeni tapşırıqlar yarat"}<ArrowRight/></button>
