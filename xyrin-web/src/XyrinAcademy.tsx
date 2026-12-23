@@ -114,7 +114,8 @@ export default function XyrinAcademy() {
       : "Fənn: " + subject + ". Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. BÜTÜN sualların dili Azərbaycan dili olmalıdır: sual, cavab variantları, mətn, situasiya və izah Azərbaycan dilində yazılsın. İngilis dili fənnində yalnız yoxlanılan ingilis sözü, ifadə və ya cümlə ingiliscə ola bilər. Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində Azərbaycan dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və Azərbaycan dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
 
     try {
-      const expectedCount = isListening ? (count === "10" ? 5 : Number(count)) : Number(count);\n      let generated: GeneratedSet | null = null;
+      const expectedCount = isListening ? (count === "10" ? 5 : Number(count)) : Number(count);
+      let generated: GeneratedSet | null = null;
       let lastFailure: unknown = null;
       // One automatic recovery attempt protects the learner from transient truncation or malformed JSON.
       for (let attempt = 0; attempt < 2 && !generated; attempt++) {
