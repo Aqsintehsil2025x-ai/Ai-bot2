@@ -532,9 +532,12 @@ async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(req
         Ok((answer, used_provider)) => {
             let parallel = state.gemini_api_key.is_some() && state.nvidia_api_key.is_some();
             let model = if parallel {
-                format!("{} + {}", state.gemini_model, request.nvidia_model.as_deref().unwrap_or(&state.nvidia_model))
+                format!("{} + NVIDIA ensemble [{}]", state.gemini_model, state.nvidia_models.join(", "))
             } else {
-                match used_provider { Provider::Gemini => state.gemini_model.clone(), Provider::Nvidia => request.nvidia_model.clone().unwrap_or_else(|| state.nvidia_model.clone()) }
+                match used_provider {
+                    Provider::Gemini => state.gemini_model.clone(),
+                    Provider::Nvidia => format!("NVIDIA ensemble [{}]", state.nvidia_models.join(", ")),
+                }
             };
             let provider = if parallel { "gemini+nvidia".to_string() } else { used_provider.as_str().to_string() };
             let response = Json(DispatchResponse { ok: true, content: answer, provider, model }).into_response();
@@ -604,7 +607,7 @@ async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(reques
             match ask_with_fallback(&state, &enriched, is_emperor, None).await {
                 Ok((answer, used_provider)) => (answer, used_provider.as_str().to_string(), match used_provider {
                     Provider::Gemini => state.gemini_model.clone(),
-                    Provider::Nvidia => state.nvidia_model.clone(),
+                    Provider::Nvidia => format!("NVIDIA ensemble [{}]", state.nvidia_models.join(", ")),
                 }),
                 Err(message) => {
                     error!(%message, "AI request failed on both providers");
@@ -721,13 +724,6 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
             (Err(gemini_err), Err(nvidia_err)) => {
                 warn!(gemini = %gemini_err, nvidia = %nvidia_err, "Both AI groups failed; trying sequential fallback");
             }
-        }
-    }
-
-    if primary == Provider::Nvidia && state.nvidia_api_key.is_some() {
-        match ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await {
-            Ok(answer) => return Ok((answer, Provider::Nvidia)),
-            Err(error) => warn!(error = %error, "NVIDIA ensemble failed; trying fallback provider"),
         }
     }
 
