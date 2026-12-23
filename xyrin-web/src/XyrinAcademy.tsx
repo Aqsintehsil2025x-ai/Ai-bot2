@@ -107,7 +107,12 @@ export default function XyrinAcademy() {
 
     try {
       const response = await fetch(CORE + "/v1/public-chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt + " Output JSON only." }) });
-      if (!response.ok) throw new Error(response.status === 429 ? "Sorğular çox sıxdır. Bir az sonra yenidən yoxla." : "AI xidmətinə qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.");
+      if (!response.ok) {
+        let detail = "";
+        try { const failure = await response.json(); detail = typeof failure.error === "string" ? failure.error : ""; } catch {}
+        if (response.status === 429) throw new Error("Sorğular çox sıxdır. Bir az sonra yenidən yoxla.");
+        throw new Error(detail || "AI xidmətinə qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.");
+      }
       const data = await response.json();
       setSet(extractJson(data.content || ""));
     } catch (e) { setError(e instanceof Error ? e.message : "Naməlum xəta baş verdi."); }
