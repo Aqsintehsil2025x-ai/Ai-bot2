@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, AudioLines, BookOpen, CheckCircle2, CircleHelp, Headphones, LoaderCircle, Pause, Play, RefreshCw, Sparkles, Volume2 } from "lucide-react";
+import { ArrowRight, AudioLines, BookOpen, CheckCircle2, Headphones, LoaderCircle, Pause, Play, RefreshCw, Sparkles, Volume2 } from "lucide-react";
 import "./academy.css";
 
 type Mode = "practice" | "listening";
