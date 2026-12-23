@@ -787,44 +787,31 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
             format!("PARALEL ANA AJAN — İsteği doğrudan çöz; eksiksiz ve uygulanabilir yanıt üret.\n\nGÖREV:\n{prompt}")
         };
         if is_json_task {
-            let gemini_future = ask_gemini(state, &gemini_task, is_emperor);
-            let nvidia_future = ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model);
-            tokio::pin!(gemini_future);
-            tokio::pin!(nvidia_future);
-            let mut gemini_done = false;
-            let mut nvidia_done = false;
-            let mut provider_errors = Vec::new();
-            loop {
-                tokio::select! {
-                    result = &mut gemini_future, if !gemini_done => {
-                        gemini_done = true;
-                        match result {
-                            Ok(answer) => {
-                                if let Some(json_text) = extract_valid_json_object(&answer) {
-                                    if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
-                                        if !prompt.to_ascii_lowercase().contains("questions") || valid_academy_payload(&value) {
-                                            info!("Gemini returned the first complete structured response");
-                                            return Ok((json_text.to_string(), Provider::Gemini));
-                                        }
+            // Academy structured generation uses the NVIDIA model pool first. The five
+            // NVIDIA requests race in parallel; the first schema-valid result wins.
+            // Gemini is a fallback only if every NVIDIA candidate fails validation.
+            match ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await {
+                Ok(answer) => return Ok((answer, Provider::Nvidia)),
+                Err(nvidia_error) => {
+                    warn!(error = %nvidia_error, "NVIDIA structured generation failed; trying Gemini fallback");
+                    if state.gemini_api_key.is_none() {
+                        return Err(nvidia_error);
+                    }
+                    match ask_gemini(state, &gemini_task, is_emperor).await {
+                        Ok(answer) => {
+                            if let Some(json_text) = extract_valid_json_object(&answer) {
+                                if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
+                                    if !prompt.to_ascii_lowercase().contains("questions") || valid_academy_payload(&value) {
+                                        return Ok((json_text.to_string(), Provider::Gemini));
                                     }
                                 }
-                                provider_errors.push("Gemini JSON was invalid or incomplete".to_string());
                             }
-                            Err(error) => provider_errors.push(format!("Gemini: {error}")),
+                            Err("NVIDIA pool and Gemini returned incomplete or invalid structured data".to_string())
                         }
+                        Err(gemini_error) => Err(format!("NVIDIA: {nvidia_error}; Gemini: {gemini_error}")),
                     }
-                    result = &mut nvidia_future, if !nvidia_done => {
-                        nvidia_done = true;
-                        match result {
-                            Ok(answer) => return Ok((answer, Provider::Nvidia)),
-                            Err(error) => provider_errors.push(format!("NVIDIA: {error}")),
-                        }
-                    }
-                    else => break,
                 }
             }
-            warn!(errors = %provider_errors.join("; "), "Structured generation failed on all configured AI groups");
-            return Err(provider_errors.join("; "));
         }
 
         let (gemini_result, nvidia_result) = tokio::join!(
