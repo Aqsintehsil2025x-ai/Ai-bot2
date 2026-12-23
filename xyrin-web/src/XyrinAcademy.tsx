@@ -15,11 +15,12 @@ function escapeJsonControlCharacters(input: string): string {
   for (let i = 0; i < input.length; i++) {
     const char = input[i];
     const code = input.charCodeAt(i);
-    if (inString && !escaped && code < 0x20) {
+    if (inString && code < 0x20) {
       if (char === "\n") output += "\\n";
       else if (char === "\r") output += "\\r";
       else if (char === "\t") output += "\\t";
       else output += `\\u${code.toString(16).padStart(4, "0")}`;
+      escaped = false;
       continue;
     }
     output += char;
