@@ -8,12 +8,53 @@ type GeneratedSet = { title: string; level: string; passage?: string; questions:
 const CORE = window.location.hostname === "xyrin-empire-web.onrender.com" ? "https://xyrin-agent-core-5wk7.onrender.com" : "";
 const SUBJECTS = ["English", "Azərbaycan dili", "Riyaziyyat", "Ümumi bilik"] as const;
 
+function escapeJsonControlCharacters(input: string): string {
+  let output = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    const code = input.charCodeAt(i);
+    if (inString && !escaped && code < 0x20) {
+      if (char === "\n") output += "\\n";
+      else if (char === "\r") output += "\\r";
+      else if (char === "\t") output += "\\t";
+      else output += `\\u${code.toString(16).padStart(4, "0")}`;
+      continue;
+    }
+    output += char;
+    if (inString && escaped) escaped = false;
+    else if (inString && char === "\\\\") escaped = true;
+    else if (char === '"') inString = !inString;
+  }
+  return output;
+}
+
 function extractJson(raw: string): GeneratedSet {
   const cleaned = raw.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
   const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("AI cavabında JSON tapılmadı. Yenidən cəhd et.");
-  const data = JSON.parse(cleaned.slice(start, end + 1));
+  if (start < 0) throw new Error("AI cavabında JSON tapılmadı. Yenidən cəhd et.");
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let end = -1;
+  for (let i = start; i < cleaned.length; i++) {
+    const char = cleaned[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") depth++;
+    else if (char === "}" && --depth === 0) { end = i; break; }
+  }
+  if (end < 0) throw new Error("AI JSON cavabı yarımçıq gəldi. Yenidən yarat.");
+  const jsonText = escapeJsonControlCharacters(cleaned.slice(start, end + 1));
+  let data: any;
+  try { data = JSON.parse(jsonText); }
+  catch { throw new Error("AI JSON formatını düzgün yaratmadı. Yenidən yarat düyməsini yoxla."); }
   if (!Array.isArray(data.questions) || data.questions.length < 3) throw new Error("AI kifayət qədər sual yaratmadı.");
   const questions = data.questions.slice(0, 10).map((q: any) => ({
     question: String(q.question || ""),
