@@ -121,6 +121,8 @@ struct GeminiResponse {
 #[derive(Deserialize)]
 struct GeminiCandidate {
     content: Option<GeminiCandidateContent>,
+    #[serde(rename = "finishReason")]
+    finish_reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -160,6 +162,7 @@ struct NvidiaResponse {
 #[derive(Deserialize)]
 struct NvidiaChoice {
     message: Option<NvidiaReplyMessage>,
+    finish_reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -674,7 +677,18 @@ async fn ask_nvidia_ensemble(
     }
     info!(successful_models = successful.len(), configured_models = models.len(), "NVIDIA parallel ensemble completed");
     if is_json_task {
-        return Ok(successful.remove(0).1);
+        for (model, answer) in successful {
+            let start = answer.find('{');
+            let end = answer.rfind('}');
+            if let (Some(start), Some(end)) = (start, end) {
+                if start <= end && serde_json::from_str::<serde_json::Value>(&answer[start..=end]).is_ok() {
+                    info!(model = %model, "Selected complete JSON from NVIDIA ensemble");
+                    return Ok(answer[start..=end].to_string());
+                }
+            }
+            warn!(model = %model, "Discarded incomplete or invalid JSON from NVIDIA ensemble");
+        }
+        return Err("All NVIDIA models returned incomplete or invalid JSON; retry the generation".to_string());
     }
     let mut combined = String::from("## NVIDIA — 5 paralel modelin nəticələri\n");
     for (model, answer) in successful {
@@ -945,7 +959,7 @@ fn authorized(state: &AppState, headers: &HeaderMap) -> bool {
 async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<String, String> {
     let api_key = state.gemini_api_key.as_deref().ok_or_else(|| "Gemini API key missing".to_string())?;
     // Structured outputs (for example Academy question sets) need more room than chat replies.
-    let max_output_tokens = if prompt.to_ascii_lowercase().contains("json") { 6000 } else { 900 };
+    let max_output_tokens = if prompt.to_ascii_lowercase().contains("json") { 12000 } else { 1200 };
     let request = GeminiRequest {
         system_instruction: GeminiContent { role: None, parts: vec![GeminiPart { text: system_prompt_for(is_emperor) }] },
         contents: vec![GeminiContent { role: Some("user"), parts: vec![GeminiPart { text: prompt.to_string() }] }],
@@ -974,7 +988,12 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
             return Err(last_error.unwrap());
         }
         let body: GeminiResponse = response.json().await.map_err(|e| format!("Gemini response parse error: {e}"))?;
-        let text = body.candidates.and_then(|mut c| c.drain(..).next()).and_then(|c| c.content).and_then(|c| c.parts)
+        let candidate = body.candidates.and_then(|mut c| c.drain(..).next())
+            .ok_or_else(|| "Gemini returned no candidate".to_string())?;
+        if candidate.finish_reason.as_deref() == Some("MAX_TOKENS") {
+            return Err("Gemini output was truncated at the token limit; retry with another model".to_string());
+        }
+        let text = candidate.content.and_then(|c| c.parts)
             .unwrap_or_default().into_iter().filter_map(|p| p.text).collect::<Vec<_>>().join("\n").trim().to_string();
         if text.is_empty() { return Err("Gemini returned an empty response".to_string()); }
         return Ok(text.chars().take(MAX_REPLY_CHARS).collect());
@@ -985,7 +1004,7 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
 async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_override: Option<&str>) -> Result<String, String> {
     let api_key = state.nvidia_api_key.as_deref().ok_or_else(|| "NVIDIA API key missing".to_string())?;
     // Keep JSON responses complete; ordinary chat remains on the smaller output budget.
-    let max_tokens = if prompt.to_ascii_lowercase().contains("json") { 6000 } else { 900 };
+    let max_tokens = if prompt.to_ascii_lowercase().contains("json") { 12000 } else { 1200 };
     let request = NvidiaRequest {
         model: model_override.filter(|model| !model.trim().is_empty()).unwrap_or(&state.nvidia_model).to_string(),
         messages: vec![
@@ -1025,7 +1044,12 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
     }
     let response = response.ok_or_else(|| last_error.unwrap_or_else(|| "NVIDIA request failed".to_string()))?;
     let body: NvidiaResponse = response.json().await.map_err(|e| e.to_string())?;
-    let text = body.choices.and_then(|mut c| c.drain(..).next()).and_then(|c| c.message)
+    let choice = body.choices.and_then(|mut c| c.drain(..).next())
+        .ok_or_else(|| "NVIDIA returned no completion choice".to_string())?;
+    if choice.finish_reason.as_deref() == Some("length") {
+        return Err("NVIDIA output was truncated at the token limit; retry with another model".to_string());
+    }
+    let text = choice.message
         .and_then(|m| m.content.filter(|v| !v.trim().is_empty()).or(m.reasoning_content))
         .unwrap_or_default().trim().to_string();
     if text.is_empty() { return Err("NVIDIA returned an empty response".to_string()); }
