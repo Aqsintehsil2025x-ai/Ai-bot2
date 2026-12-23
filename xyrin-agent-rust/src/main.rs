@@ -404,7 +404,7 @@ async fn health(State(state): State<AppState>) -> Response {
         discord_configured: nonempty_env("DISCORD_BOT_TOKEN").is_some(),
         discord_gateway_connected: state.discord_gateway_connected.load(Ordering::Relaxed),
     }).into_response();
-    response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
+    response.headers_mut().insert("access-control-allow-origin", headers.get("origin").and_then(|v| v.to_str().ok()).unwrap_or("https://xyrin-empire-web.onrender.com").parse().unwrap());
     response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
     response.headers_mut().insert("vary", "Origin".parse().unwrap());
     response
@@ -456,6 +456,7 @@ async fn nvidia_models(State(state): State<AppState>) -> Response {
 fn is_allowed_origin(origin: Option<&str>) -> bool {
     let Some(origin) = origin else { return false; };
     origin == "https://xyrin-empire-web.onrender.com"
+        || origin == "https://xyrin-agent-core-5wk7.onrender.com"
         || nonempty_env("PUBLIC_WEB_ORIGIN").as_deref() == Some(origin)
 }
 
@@ -464,7 +465,7 @@ async fn public_chat_options(headers: HeaderMap) -> Response {
         return StatusCode::FORBIDDEN.into_response();
     }
     (StatusCode::NO_CONTENT, [
-        ("access-control-allow-origin", "https://xyrin-empire-web.onrender.com"),
+        ("access-control-allow-origin", headers.get("origin").and_then(|v| v.to_str().ok()).unwrap_or("https://xyrin-empire-web.onrender.com")),
         ("access-control-allow-methods", "POST, OPTIONS"),
         ("access-control-allow-headers", "Content-Type"),
         ("access-control-max-age", "86400"),
