@@ -106,15 +106,35 @@ export default function XyrinAcademy() {
       : "Fənn: " + subject + ". Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. BÜTÜN sualların dili Azərbaycan dili olmalıdır: sual, cavab variantları, mətn, situasiya və izah Azərbaycan dilində yazılsın. İngilis dili fənnində yalnız yoxlanılan ingilis sözü, ifadə və ya cümlə ingiliscə ola bilər. Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində Azərbaycan dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və Azərbaycan dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
 
     try {
-      const response = await fetch(CORE + "/v1/public-chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt + " Output JSON only." }) });
-      if (!response.ok) {
-        const failure: any = await response.json().catch(() => ({}));
-        const detail = typeof failure.error === "string" ? failure.error : "";
-        if (response.status === 429) throw new Error("Sorğular çox sıxdır. Bir az sonra yenidən yoxla.");
-        throw new Error(detail || "AI xidmətinə qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.");
+      let generated: GeneratedSet | null = null;
+      let lastFailure: unknown = null;
+      // One automatic recovery attempt protects the learner from transient truncation or malformed JSON.
+      for (let attempt = 0; attempt < 2 && !generated; attempt++) {
+        const retryInstruction = attempt === 0
+          ? ""
+          : "\\nƏVVƏLKİ CƏHD TAMAMLANMADI. İndi daha yığcam, lakin bütün tələb olunan sualları ehtiva edən JSON yarat. Hər izahı maksimum 1 cümlə saxla. JSON-u son bağlanan mötərizəyədək tam bitir. Yalnız JSON qaytar.";
+        const response = await fetch(CORE + "/v1/public-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: prompt + retryInstruction + " Output JSON only." })
+        });
+        if (!response.ok) {
+          const failure: any = await response.json().catch(() => ({}));
+          const detail = typeof failure.error === "string" ? failure.error : "";
+          if (response.status === 429) throw new Error("Sorğular çox sıxdır. Bir az sonra yenidən yoxla.");
+          lastFailure = new Error(detail || "AI xidmətinə qoşulmaq mümkün olmadı.");
+          if (attempt === 0 && [502, 503, 504].includes(response.status)) continue;
+          throw lastFailure;
+        }
+        const data = await response.json();
+        try {
+          generated = extractJson(data.content || "");
+        } catch (error) {
+          lastFailure = error;
+        }
       }
-      const data = await response.json();
-      setSet(extractJson(data.content || ""));
+      if (!generated) throw lastFailure instanceof Error ? lastFailure : new Error("AI cavabı tamamlaya bilmədi. Bir daha yoxla.");
+      setSet(generated);
     } catch (e) { setError(e instanceof Error ? e.message : "Naməlum xəta baş verdi."); }
     finally { setBusy(false); }
   }
