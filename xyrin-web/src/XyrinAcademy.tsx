@@ -7,6 +7,18 @@ type QuestionStyle = "mixed" | "test" | "reading" | "scenario" | "reasoning" | "
 type Question = { question: string; options: string[]; answer: number; explanation: string };
 type GeneratedSet = { title: string; level: string; passage?: string; questions: Question[] };
 const CORE = window.location.hostname === "xyrin-empire-web.onrender.com" ? "https://xyrin-agent-core-5wk7.onrender.com" : "";
+const SUBJECT_LANGUAGE: Record<string, { name: string; speech: string }> = {
+  "Azərbaycan dili": { name: "Azərbaycan dili", speech: "az-AZ" },
+  "İngilis dili": { name: "ingilis dili", speech: "en-US" },
+  "Türk dili": { name: "türk dili", speech: "tr-TR" },
+  "Rus dili": { name: "rus dili", speech: "ru-RU" },
+  "Alman dili": { name: "alman dili", speech: "de-DE" },
+  "Fransız dili": { name: "fransız dili", speech: "fr-FR" },
+  "İspan dili": { name: "ispan dili", speech: "es-ES" }
+};
+function contentLanguage(subject: string) {
+  return SUBJECT_LANGUAGE[subject] || { name: "Azərbaycan dili", speech: "az-AZ" };
+}
 const SUBJECTS = [
   "Azərbaycan dili", "İngilis dili", "Riyaziyyat", "Ümumi bilik",
   "Fizika", "Kimya", "Biologiya", "Tarix", "Coğrafiya", "İnformatika",
@@ -104,14 +116,18 @@ export default function XyrinAcademy() {
     const styleInstructions: Record<QuestionStyle, string> = {
       mixed: "Müxtəlif formatları balanslı qarışdır: bilik yoxlaması, mətn üzrə anlama, real həyat situasiyası, məntiqi təhlil və praktik tətbiq. Fənnə uyğun olmayan formatı məcbur etmə.",
       test: "Klassik testlər: anlayış, termin, qayda, fakt və mövzunun mənimsənilməsini yoxla.",
-      reading: "Mətn üzrə anlama sualları yarat. passage sahəsində Azərbaycan dilində orijinal mətn ver; suallar həmin mətndəki məlumat, nəticə çıxarma və əsas fikir üzərində qurulsun.",
+      reading: `Mətn üzrə anlama sualları yarat. passage sahəsində ${contentLanguage(subject).name} dilində orijinal mətn ver; suallar həmin mətndəki məlumat, nəticə çıxarma və əsas fikir üzərində qurulsun.`,
       scenario: "Realistik situasiyalar qur; şagird vəziyyəti təhlil edib düzgün qərar, izah və ya həll yolunu seçsin.",
       reasoning: "Səbəb-nəticə, müqayisə, məntiqi təhlil və çoxmərhələli düşünmə tələb edən suallar yarat.",
       application: "Biliklərin praktik tətbiqini yoxla; fənnə uyğun gündəlik həyat, laboratoriya, hesablama, xəritə, kod və ya problem həlli nümunələrindən istifadə et."
     };
+    const language = isListening ? contentLanguage("İngilis dili") : contentLanguage(subject);
+    const languageRule = language.name === "Azərbaycan dili"
+      ? "Bütün yaradılmış mətnlər Azərbaycan dilində olsun."
+      : `BÜTÜN YARADILMIŞ MƏZMUN TAMAMİLƏ ${language.name.toUpperCase()} DİLİNDƏ OLMALIDIR: title, passage, sual cümlələri, cavab variantları, situasiyalar və izahlar. Azərbaycan dilində sual və ya izah yazma. Dilin təbii qrammatikasından və həmin dilə aid terminologiyadan istifadə et.`;
     const prompt = isListening
-      ? "İngilis dili üzrə CEFR " + level + " səviyyəsində dinləmə tapşırığı yarat. BÜTÜN SUALLAR, SUAL CÜMLƏLƏRİ, CAVAB VARİANTLARI VƏ İZAH AZƏRBAYCAN DİLİNDƏ OLMALIDIR. Yalnız passage mətni təbii ingilis dilində, 100-160 söz olsun. " + (count === "10" ? 5 : Number(count)) + " çoxseçimli anlama sualı yarat; suallara əsas fikir, konkret detal, nəticə çıxarma və danışanın məqsədini daxil et. JSON açarları title, level, passage, questions. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və Azərbaycan dilində qısa explanation olsun. Yalnız JSON qaytar, markdown yazma."
-      : "Fənn: " + subject + ". Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. BÜTÜN sualların dili Azərbaycan dili olmalıdır: sual, cavab variantları, mətn, situasiya və izah Azərbaycan dilində yazılsın. İngilis dili fənnində yalnız yoxlanılan ingilis sözü, ifadə və ya cümlə ingiliscə ola bilər. Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində Azərbaycan dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və Azərbaycan dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
+      ? "İngilis dili üzrə CEFR " + level + " səviyyəsində dinləmə tapşırığı yarat. " + languageRule + " Passage təbii ingilis dilində, 100-160 söz olsun. " + (count === "10" ? 5 : Number(count)) + " çoxseçimli anlama sualı yarat; suallara əsas fikir, konkret detal, nəticə çıxarma və danışanın məqsədini daxil et. JSON açarları title, level, passage, questions. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və ingilis dilində qısa explanation olsun. Yalnız JSON qaytar, markdown yazma."
+      : "Fənn: " + subject + ". Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. " + languageRule + " Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində " + language.name + " dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və " + language.name + " dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
 
     try {
       const expectedCount = isListening ? (count === "10" ? 5 : Number(count)) : Number(count);
@@ -157,14 +173,14 @@ export default function XyrinAcademy() {
     if (speaking) { stopAudio(); return; }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(set.passage);
-    utterance.lang = "en-US"; utterance.rate = 0.88;
+    utterance.lang = contentLanguage(mode === "listening" ? "İngilis dili" : subject).speech; utterance.rate = 0.88;
     utterance.onend = () => setSpeaking(false); utterance.onerror = () => setSpeaking(false);
     setSpeaking(true); window.speechSynthesis.speak(utterance);
   }
 
   return <main className="academy-page">
-    <header className="academy-top"><a href="/" className="academy-brand"><span className="academy-mark">X</span><span>XYRIN <small>AKADEMİYA / ÖYRƏNMƏ SİSTEMİ</small></span></a><span className="academy-status"><i/> AZƏRBAYCAN DİLLİ SUAL MÜHƏRRİKİ</span></header>
-    <section className="academy-hero"><div className="academy-orbit"><BookOpen size={29}/></div><div className="academy-eyebrow">XYRIN EMPIRE · BİLİK ŞÖBƏSİ</div><h1>Biliklərini<br/><em>inkişaf etdir.</em></h1><p>Fənnini və sual formatını seç, Azərbaycan dilində tapşırıqlar yarat və biliklərini yoxla.</p></section>
+    <header className="academy-top"><a href="/" className="academy-brand"><span className="academy-mark">X</span><span>XYRIN <small>AKADEMİYA / ÖYRƏNMƏ SİSTEMİ</small></span></a><span className="academy-status"><i/> ÇOXDİLLİ SUAL MÜHƏRRİKİ</span></header>
+    <section className="academy-hero"><div className="academy-orbit"><BookOpen size={29}/></div><div className="academy-eyebrow">XYRIN EMPIRE · BİLİK ŞÖBƏSİ</div><h1>Biliklərini<br/><em>inkişaf etdir.</em></h1><p>Fənnini və sual formatını seç. Dil fənlərində tapşırıqlar həmin dilin özündə yaradılır.</p></section>
     <section className="academy-workspace">
       <div className="academy-config">
         <div className="academy-section-label"><Sparkles size={15}/> AĞILLI TAPŞIRIQ YARADICISI</div>
@@ -177,7 +193,7 @@ export default function XyrinAcademy() {
         {mode==="practice"&&<><div className="academy-field"><label>SUAL FORMATLARI</label><select value={questionStyle} onChange={e=>setQuestionStyle(e.target.value as QuestionStyle)}><option value="mixed">Qarışıq — bütün uyğun növlər</option><option value="test">Klassik test</option><option value="reading">Mətn üzrə suallar</option><option value="scenario">Situasiya və qərarvermə</option><option value="reasoning">Məntiqi təhlil</option><option value="application">Praktik tətbiq</option></select></div><div className="academy-field"><label>SUALLARIN SAYI</label><select value={count} onChange={e=>setCount(e.target.value)}><option value="5">5 sual</option><option value="10">10 sual</option><option value="15">15 sual</option><option value="20">20 sual</option></select></div></>}
         <button className="academy-generate" onClick={generate} disabled={busy}>{busy?<LoaderCircle className="spin"/>:<Sparkles/>}{busy?"AI hazırlayır...":"Yeni tapşırıqlar yarat"}<ArrowRight/></button>
         {error&&<div className="academy-error">{error}</div>}
-        <p className="academy-footnote">Suallar hər sorğuda AI tərəfindən yenidən yaradılır. Cavabları göndərməzdən əvvəl özün düşün.</p>
+        <p className="academy-footnote">Suallar hər sorğuda AI tərəfindən yenidən yaradılır. Dil fənlərində suallar, mətnlər və izahlar seçilmiş dildə olur.</p>
       </div>
       <div className="academy-results">
         {!set&&!busy&&<div className="academy-empty"><div><AudioLines size={32}/></div><h2>Yeni bilik səyahətinə başla</h2><p>Soldan fənni və səviyyəni seç, sonra AI-dan fərdi tapşırıq yaratmasını istə.</p><span>XYRIN İNTELLEKTİ / AKADEMİYA</span></div>}
