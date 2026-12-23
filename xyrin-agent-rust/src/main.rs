@@ -294,7 +294,7 @@ async fn main() {
         gemini_api_key: nonempty_env("GEMINI_API_KEY"),
         gemini_model: nonempty_env("GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash".to_string()),
         nvidia_api_key: nonempty_env("NVIDIA_API_KEY"),
-        nvidia_model: nonempty_env("NVIDIA_MODEL").unwrap_or_else(|| "nvidia/nemotron-3.5-super-vl-120b-a12b".to_string()),
+        nvidia_model: nonempty_env("NVIDIA_MODEL").unwrap_or_else(|| "nvidia/nemotron-3.5-lightning-30b-a3b".to_string()),
         nvidia_models: configured_nvidia_models(),
         nvidia_base_url: nonempty_env("NVIDIA_BASE_URL").unwrap_or_else(|| "https://integrate.api.nvidia.com/v1/chat/completions".to_string()),
         selected_provider: Arc::new(RwLock::new(initial_provider)),
