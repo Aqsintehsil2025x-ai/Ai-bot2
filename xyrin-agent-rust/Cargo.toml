@@ -5,6 +5,7 @@ edition = "2024"
 description = "Restricted Rust API core for Xyrin Agent"
 
 [dependencies]
+futures = "0.3"
 axum = { version = "0.8", features = ["json"] }
 async-trait = "0.1"
 serenity = { version = "0.12", default-features = false, features = ["client", "gateway", "model", "rustls_backend"] }
