@@ -51,6 +51,7 @@ struct AppState {
     gemini_model: String,
     nvidia_api_key: Option<String>,
     nvidia_model: String,
+    nvidia_models: Vec<String>,
     nvidia_base_url: String,
     selected_provider: Arc<RwLock<Provider>>,
     http: Client,
@@ -289,6 +290,7 @@ async fn main() {
         gemini_model: nonempty_env("GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash".to_string()),
         nvidia_api_key: nonempty_env("NVIDIA_API_KEY"),
         nvidia_model: nonempty_env("NVIDIA_MODEL").unwrap_or_else(|| "meta/llama-3.3-70b-instruct".to_string()),
+        nvidia_models: configured_nvidia_models(),
         nvidia_base_url: nonempty_env("NVIDIA_BASE_URL").unwrap_or_else(|| "https://integrate.api.nvidia.com/v1/chat/completions".to_string()),
         selected_provider: Arc::new(RwLock::new(initial_provider)),
         http: Client::builder()
@@ -369,6 +371,31 @@ async fn main() {
     if let Err(err) = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await {
         error!(error = %err, "HTTP server stopped with an error");
     }
+}
+
+fn configured_nvidia_models() -> Vec<String> {
+    // Override with a comma-separated NVIDIA_MODELS value in Render.
+    let defaults = [
+        "deepseek-ai/deepseek-v4-flash",
+        "meta/llama-3.3-70b-instruct",
+        "nvidia/nemotron-3-super-120b-a12b",
+        "qwen/qwen3-next-80b-a3b-instruct",
+        "mistralai/mistral-nemotron",
+    ];
+    let configured = nonempty_env("NVIDIA_MODELS")
+        .map(|value| value.split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect::<Vec<_>>())
+        .filter(|models| !models.is_empty())
+        .unwrap_or_else(|| defaults.iter().map(|m| m.to_string()).collect());
+    let mut unique = Vec::new();
+    for model in configured {
+        if model.len() <= 160
+            && model.chars().all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c))
+            && !unique.iter().any(|existing| existing == &model) {
+            unique.push(model);
+        }
+        if unique.len() == 5 { break; }
+    }
+    unique
 }
 
 fn nonempty_env(name: &str) -> Option<String> {
@@ -599,70 +626,119 @@ fn provider_configured(state: &AppState, provider: Provider) -> bool {
     }
 }
 
-async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvidia_model: Option<&str>) -> Result<(String, Provider), String> {
-    let primary = *state.selected_provider.read().await;
-
-    // Both providers work concurrently whenever both API keys are configured.
-    // Structured JSON tasks (Academy) must return ONE JSON document, never concatenated prose.
-    if state.gemini_api_key.is_some() && state.nvidia_api_key.is_some() {
-        let is_json_task = prompt.to_ascii_lowercase().contains("json");
-        let gemini_task = if is_json_task {
-            format!("PARALEL ÜRETİM A — Aynı görevi bağımsız tamamla. Yalnızca istenen geçerli JSON nesnesini döndür; açıklama, Markdown veya kod bloğu ekleme.\n\nGÖREV:\n{prompt}")
+async fn ask_nvidia_ensemble(
+    state: &AppState,
+    prompt: &str,
+    is_emperor: bool,
+    model_override: Option<&str>,
+) -> Result<String, String> {
+    let mut models = state.nvidia_models.clone();
+    if let Some(override_model) = model_override.filter(|m| !m.trim().is_empty()) {
+        models.retain(|m| m != override_model);
+        if models.len() == 5 { models.pop(); }
+        models.insert(0, override_model.to_string());
+    }
+    let is_json_task = prompt.to_ascii_lowercase().contains("json");
+    let jobs = models.iter().enumerate().map(|(index, model)| {
+        let task = if is_json_task {
+            format!("NVIDIA PARALEL ÜRETİM {}/5. Görevi bağımsız tamamla. Yalnızca tek ve geçerli JSON nesnesi döndür; açıklama, Markdown veya kod bloğu ekleme.\n\nGÖREV:\n{}", index + 1, prompt)
         } else {
-            format!("PARALEL AJAN A — ANA ÇÖZÜM: Kullanıcının isteğini doğrudan çöz. En net, uygulanabilir ve eksiksiz ana yanıtı üret.\n\nGÖREV:\n{prompt}")
+            let role = match index {
+                0 => "ANA ÇÖZÜM: Doğrudan, eksiksiz yanıt üret.",
+                1 => "DOĞRULAMA: İddiaları ve mantığı bağımsız kontrol et; hataları belirt.",
+                2 => "ALTERNATİF: Farklı çözüm ve bakış açıları üret.",
+                3 => "DERİN ANALİZ: Eksik noktaları, varsayımları ve önemli ayrıntıları incele.",
+                _ => "ELEŞTİREL İNCELEME: Yanıtı değerlendir, riskleri ve iyileştirmeleri belirt.",
+            };
+            format!("NVIDIA PARALEL AJAN {}/5 — {}\nAna görevi bağımsız ele al; diğer modellerin yanıtlarını görmüyorsun. Gereksiz tekrar yapma.\n\nGÖREV:\n{}", index + 1, role, prompt)
         };
-        let nvidia_task = if is_json_task {
-            format!("PARALEL ÜRETİM B — Aynı görevi Gemini'den bağımsız tamamla. Yalnızca istenen geçerli JSON nesnesini döndür; açıklama, Markdown veya kod bloğu ekleme.\n\nGÖREV:\n{prompt}")
-        } else {
-            format!("PARALEL AJAN B — BAĞIMSIZ ANALİZ: Aynı görevi Gemini'den bağımsız ele al. Alternatif yaklaşım, eksik noktalar, doğruluk kontrolü ve önemli riskleri incele. Ana yanıtı tekrar etme; tamamlayıcı sonuç üret.\n\nGÖREV:\n{prompt}")
-        };
-        let (gemini_result, nvidia_result) = tokio::join!(
-            ask_gemini(state, &gemini_task, is_emperor),
-            ask_nvidia(state, &nvidia_task, is_emperor, nvidia_model)
-        );
-        match (gemini_result, nvidia_result) {
-            (Ok(gemini), Ok(nvidia)) if is_json_task => {
-                // Prefer the configured primary provider's complete JSON response.
-                let selected = match primary {
-                    Provider::Gemini => gemini,
-                    Provider::Nvidia => nvidia,
-                };
-                info!("Gemini and NVIDIA generated structured output concurrently");
-                return Ok((selected, primary));
-            }
-            (Ok(gemini), Ok(nvidia)) => {
-                let gemini: String = gemini.chars().take(2_900).collect();
-                let nvidia: String = nvidia.chars().take(2_900).collect();
-                let combined = format!(
-                    "## Gemini — Ana çözüm\n{}\n\n## NVIDIA — Paralel analiz ve kontrol\n{}",
-                    gemini, nvidia
-                );
-                info!("Gemini and NVIDIA completed complementary tasks concurrently");
-                return Ok((combined.chars().take(MAX_REPLY_CHARS).collect(), primary));
-            }
-            (Ok(answer), Err(err)) => {
-                warn!(error = %err, "NVIDIA parallel worker failed; using Gemini result");
-                return Ok((answer, Provider::Gemini));
-            }
-            (Err(err), Ok(answer)) => {
-                warn!(error = %err, "Gemini parallel worker failed; using NVIDIA result");
-                return Ok((answer, Provider::Nvidia));
-            }
-            (Err(gemini_err), Err(nvidia_err)) => {
-                warn!(gemini = %gemini_err, nvidia = %nvidia_err, "Both parallel workers failed; falling back to sequential provider retry");
+        async move { (model.clone(), ask_nvidia(state, &task, is_emperor, Some(model)).await) }
+    });
+    let results = futures::future::join_all(jobs).await;
+    let mut successful = Vec::new();
+    let mut failures = Vec::new();
+    for (model, result) in results {
+        match result {
+            Ok(answer) => successful.push((model, answer)),
+            Err(error) => {
+                warn!(model = %model, error = %error, "NVIDIA ensemble member failed");
+                failures.push(format!("{model}: {error}"));
             }
         }
     }
+    if successful.is_empty() {
+        return Err(format!("All NVIDIA ensemble models failed: {}", failures.join("; ")));
+    }
+    info!(successful_models = successful.len(), configured_models = models.len(), "NVIDIA parallel ensemble completed");
+    if is_json_task {
+        return Ok(successful.remove(0).1);
+    }
+    let mut combined = String::from("## NVIDIA — 5 paralel modelin nəticələri\n");
+    for (model, answer) in successful {
+        let bounded: String = answer.chars().take(850).collect();
+        combined.push_str(&format!("\n### {model}\n{bounded}\n"));
+    }
+    if !failures.is_empty() {
+        combined.push_str(&format!("\nQeyd: {} model bu sorğuda cavab verə bilmədi.", failures.len()));
+    }
+    Ok(combined.chars().take(MAX_REPLY_CHARS).collect())
+}
+
+async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvidia_model: Option<&str>) -> Result<(String, Provider), String> {
+    let primary = *state.selected_provider.read().await;
+    let is_json_task = prompt.to_ascii_lowercase().contains("json");
+
+    // Gemini (when configured) and five independent NVIDIA models run concurrently.
+    if state.gemini_api_key.is_some() && state.nvidia_api_key.is_some() {
+        let gemini_task = if is_json_task {
+            format!("PARALEL ÜRETİM — Yalnızca istenen geçerli JSON nesnesini döndür; açıklama, Markdown veya kod bloğu ekleme.\n\nGÖREV:\n{prompt}")
+        } else {
+            format!("PARALEL ANA AJAN — İsteği doğrudan çöz; eksiksiz ve uygulanabilir yanıt üret.\n\nGÖREV:\n{prompt}")
+        };
+        let (gemini_result, nvidia_result) = tokio::join!(
+            ask_gemini(state, &gemini_task, is_emperor),
+            ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model)
+        );
+        match (gemini_result, nvidia_result) {
+            (Ok(gemini), Ok(nvidia)) if is_json_task => {
+                let selected = if primary == Provider::Gemini { gemini } else { nvidia };
+                info!("Gemini and five NVIDIA models completed structured generation concurrently");
+                return Ok((selected, primary));
+            }
+            (Ok(gemini), Ok(nvidia)) => {
+                let combined = format!("## Gemini — Ana yanıt\n{}\n\n{}", gemini.chars().take(1700).collect::<String>(), nvidia);
+                info!("Gemini and five NVIDIA models completed in parallel");
+                return Ok((combined.chars().take(MAX_REPLY_CHARS).collect(), primary));
+            }
+            (Ok(answer), Err(err)) => {
+                warn!(error = %err, "NVIDIA ensemble failed; using Gemini result");
+                return Ok((answer, Provider::Gemini));
+            }
+            (Err(err), Ok(answer)) => {
+                warn!(error = %err, "Gemini failed; using NVIDIA ensemble result");
+                return Ok((answer, Provider::Nvidia));
+            }
+            (Err(gemini_err), Err(nvidia_err)) => {
+                warn!(gemini = %gemini_err, nvidia = %nvidia_err, "Both AI groups failed; trying sequential fallback");
+            }
+        }
+    }
+
+    if primary == Provider::Nvidia && state.nvidia_api_key.is_some() {
+        match ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await {
+            Ok(answer) => return Ok((answer, Provider::Nvidia)),
+            Err(error) => warn!(error = %error, "NVIDIA ensemble failed; trying fallback provider"),
+        }
+    }
+
     let secondary = match primary {
         Provider::Gemini => Provider::Nvidia,
         Provider::Nvidia => Provider::Gemini,
     };
-
     let primary_result = match primary {
         Provider::Gemini => ask_gemini(state, prompt, is_emperor).await,
-        Provider::Nvidia => ask_nvidia(state, prompt, is_emperor, nvidia_model).await,
+        Provider::Nvidia => ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await,
     };
-
     match primary_result {
         Ok(answer) => Ok((answer, primary)),
         Err(primary_error) => {
@@ -672,7 +748,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
             }
             let fallback_result = match secondary {
                 Provider::Gemini => ask_gemini(state, prompt, is_emperor).await,
-                Provider::Nvidia => ask_nvidia(state, prompt, is_emperor, nvidia_model).await,
+                Provider::Nvidia => ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await,
             };
             match fallback_result {
                 Ok(answer) => {
@@ -688,7 +764,6 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
         }
     }
 }
-
 
 const MAX_DISCORD_HISTORY_MESSAGES: usize = 8;
 const MAX_DISCORD_HISTORY_CHARS: usize = 7_000;
