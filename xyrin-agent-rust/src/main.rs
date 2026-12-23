@@ -6,6 +6,7 @@ use axum::{
     Json, Router,
 };
 use reqwest::Client;
+use futures::stream::{FuturesUnordered, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serenity::{async_trait, all::{ActivityData, OnlineStatus, ResumedEvent}, gateway::{ConnectionStage, ShardStageUpdateEvent}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
@@ -635,6 +636,57 @@ fn provider_configured(state: &AppState, provider: Provider) -> bool {
     }
 }
 
+fn extract_valid_json_object(text: &str) -> Option<&str> {
+    let mut start = None;
+    let mut depth = 0usize;
+    let mut in_string = false;
+    let mut escaped = false;
+    for (index, ch) in text.char_indices() {
+        if start.is_none() {
+            if ch == '{' { start = Some(index); depth = 1; }
+            continue;
+        }
+        if in_string {
+            if escaped { escaped = false; }
+            else if ch == '\\' { escaped = true; }
+            else if ch == '"' { in_string = false; }
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            '{' => depth += 1,
+            '}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    let candidate = &text[start.unwrap()..=index];
+                    if serde_json::from_str::<serde_json::Value>(candidate).is_ok() {
+                        return Some(candidate);
+                    }
+                    start = None;
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn valid_academy_payload(value: &serde_json::Value) -> bool {
+    let Some(questions) = value.get("questions").and_then(serde_json::Value::as_array) else {
+        return false;
+    };
+    if questions.len() < 3 || questions.len() > 20 { return false; }
+    questions.iter().all(|question| {
+        let has_question = question.get("question").and_then(serde_json::Value::as_str)
+            .is_some_and(|value| !value.trim().is_empty());
+        let has_four_options = question.get("options").and_then(serde_json::Value::as_array)
+            .is_some_and(|options| options.len() == 4 && options.iter().all(|v| v.is_string()));
+        let valid_answer = question.get("answer").and_then(serde_json::Value::as_u64)
+            .is_some_and(|answer| answer <= 3);
+        has_question && has_four_options && valid_answer
+    })
+}
+
 async fn ask_nvidia_ensemble(
     state: &AppState,
     prompt: &str,
@@ -648,9 +700,13 @@ async fn ask_nvidia_ensemble(
         models.insert(0, override_model.to_string());
     }
     let is_json_task = prompt.to_ascii_lowercase().contains("json");
-    let jobs = models.iter().enumerate().map(|(index, model)| {
+    let is_academy_task = is_json_task && prompt.to_ascii_lowercase().contains("questions");
+    let mut jobs = FuturesUnordered::new();
+
+    for (index, model) in models.iter().enumerate() {
+        let model = model.clone();
         let task = if is_json_task {
-            format!("NVIDIA PARALEL ÜRETİM {}/5. Görevi bağımsız tamamla. Yalnızca tek ve geçerli JSON nesnesi döndür; açıklama, Markdown veya kod bloğu ekleme.\n\nGÖREV:\n{}", index + 1, prompt)
+            format!("NVIDIA PARALEL ÜRETİM {}/5. Görevi bağımsız tamamla. Yalnızca tek ve geçerli JSON nesnesi döndür; açıklama, Markdown veya kod bloğu ekleme. JSON içindeki metinlerde satır sonlarını düzgün escape et. İstenen bütün alanları eksiksiz doldur.\n\nGÖREV:\n{}", index + 1, prompt)
         } else {
             let role = match index {
                 0 => "ANA ÇÖZÜM: Doğrudan, eksiksiz yanıt üret.",
@@ -661,12 +717,41 @@ async fn ask_nvidia_ensemble(
             };
             format!("NVIDIA PARALEL AJAN {}/5 — {}\nAna görevi bağımsız ele al; diğer modellerin yanıtlarını görmüyorsun. Gereksiz tekrar yapma.\n\nGÖREV:\n{}", index + 1, role, prompt)
         };
-        async move { (model.clone(), ask_nvidia(state, &task, is_emperor, Some(model)).await) }
-    });
-    let results = futures::future::join_all(jobs).await;
+        jobs.push(async move {
+            let result = ask_nvidia(state, &task, is_emperor, Some(&model)).await;
+            (model, result)
+        });
+    }
+
     let mut successful = Vec::new();
     let mut failures = Vec::new();
-    for (model, result) in results {
+
+    // For structured question generation, return on the first complete, schema-valid
+    // response. Dropping the remaining futures cancels slower requests.
+    if is_json_task {
+        while let Some((model, result)) = jobs.next().await {
+            match result {
+                Ok(answer) => {
+                    if let Some(json_text) = extract_valid_json_object(&answer) {
+                        if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
+                            if !is_academy_task || valid_academy_payload(&value) {
+                                info!(model = %model, "Selected first complete NVIDIA JSON response");
+                                return Ok(json_text.to_string());
+                            }
+                        }
+                    }
+                    warn!(model = %model, "Discarded incomplete, invalid, or schema-incomplete JSON response");
+                }
+                Err(error) => {
+                    warn!(model = %model, error = %error, "NVIDIA ensemble member failed");
+                    failures.push(format!("{model}: {error}"));
+                }
+            }
+        }
+        return Err(format!("All NVIDIA models returned invalid or incomplete JSON: {}", failures.join("; ")));
+    }
+
+    while let Some((model, result)) = jobs.next().await {
         match result {
             Ok(answer) => successful.push((model, answer)),
             Err(error) => {
@@ -679,21 +764,7 @@ async fn ask_nvidia_ensemble(
         return Err(format!("All NVIDIA ensemble models failed: {}", failures.join("; ")));
     }
     info!(successful_models = successful.len(), configured_models = models.len(), "NVIDIA parallel ensemble completed");
-    if is_json_task {
-        for (model, answer) in successful {
-            let start = answer.find('{');
-            let end = answer.rfind('}');
-            if let (Some(start), Some(end)) = (start, end) {
-                if start <= end && serde_json::from_str::<serde_json::Value>(&answer[start..=end]).is_ok() {
-                    info!(model = %model, "Selected complete JSON from NVIDIA ensemble");
-                    return Ok(answer[start..=end].to_string());
-                }
-            }
-            warn!(model = %model, "Discarded incomplete or invalid JSON from NVIDIA ensemble");
-        }
-        return Err("All NVIDIA models returned incomplete or invalid JSON; retry the generation".to_string());
-    }
-    let mut combined = String::from("## NVIDIA — 5 paralel modelin nəticələri\n");
+    let mut combined = String::from("## NVIDIA — paralel modellerin sonuçları\n");
     for (model, answer) in successful {
         let bounded: String = answer.chars().take(2_000).collect();
         combined.push_str(&format!("\n### {model}\n{bounded}\n"));
@@ -715,6 +786,47 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
         } else {
             format!("PARALEL ANA AJAN — İsteği doğrudan çöz; eksiksiz ve uygulanabilir yanıt üret.\n\nGÖREV:\n{prompt}")
         };
+        if is_json_task {
+            let gemini_future = ask_gemini(state, &gemini_task, is_emperor);
+            let nvidia_future = ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model);
+            tokio::pin!(gemini_future);
+            tokio::pin!(nvidia_future);
+            let mut gemini_done = false;
+            let mut nvidia_done = false;
+            let mut provider_errors = Vec::new();
+            loop {
+                tokio::select! {
+                    result = &mut gemini_future, if !gemini_done => {
+                        gemini_done = true;
+                        match result {
+                            Ok(answer) => {
+                                if let Some(json_text) = extract_valid_json_object(&answer) {
+                                    if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
+                                        if !prompt.to_ascii_lowercase().contains("questions") || valid_academy_payload(&value) {
+                                            info!("Gemini returned the first complete structured response");
+                                            return Ok((json_text.to_string(), Provider::Gemini));
+                                        }
+                                    }
+                                }
+                                provider_errors.push("Gemini JSON was invalid or incomplete".to_string());
+                            }
+                            Err(error) => provider_errors.push(format!("Gemini: {error}")),
+                        }
+                    }
+                    result = &mut nvidia_future, if !nvidia_done => {
+                        nvidia_done = true;
+                        match result {
+                            Ok(answer) => return Ok((answer, Provider::Nvidia)),
+                            Err(error) => provider_errors.push(format!("NVIDIA: {error}")),
+                        }
+                    }
+                    else => break,
+                }
+            }
+            warn!(errors = %provider_errors.join("; "), "Structured generation failed on all configured AI groups");
+            return Err(provider_errors.join("; "));
+        }
+
         let (gemini_result, nvidia_result) = tokio::join!(
             ask_gemini(state, &gemini_task, is_emperor),
             ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model)
