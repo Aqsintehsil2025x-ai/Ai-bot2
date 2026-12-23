@@ -164,6 +164,7 @@ struct NvidiaChoice {
 #[derive(Deserialize)]
 struct NvidiaReplyMessage {
     content: Option<String>,
+    reasoning_content: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -911,7 +912,8 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
     }
     let response = response.ok_or_else(|| last_error.unwrap_or_else(|| "NVIDIA request failed".to_string()))?;
     let body: NvidiaResponse = response.json().await.map_err(|e| e.to_string())?;
-    let text = body.choices.and_then(|mut c| c.drain(..).next()).and_then(|c| c.message).and_then(|m| m.content)
+    let text = body.choices.and_then(|mut c| c.drain(..).next()).and_then(|c| c.message)
+        .and_then(|m| m.content.filter(|v| !v.trim().is_empty()).or(m.reasoning_content))
         .unwrap_or_default().trim().to_string();
     if text.is_empty() { return Err("NVIDIA returned an empty response".to_string()); }
     Ok(text.chars().take(MAX_REPLY_CHARS).collect())
