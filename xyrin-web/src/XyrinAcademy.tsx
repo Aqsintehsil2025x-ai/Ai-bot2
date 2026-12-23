@@ -108,8 +108,8 @@ export default function XyrinAcademy() {
     try {
       const response = await fetch(CORE + "/v1/public-chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: prompt + " Output JSON only." }) });
       if (!response.ok) {
-        let detail = "";
-        try { const failure = await response.json(); detail = typeof failure.error === "string" ? failure.error : ""; } catch {}
+        const failure: any = await response.json().catch(() => ({}));
+        const detail = typeof failure.error === "string" ? failure.error : "";
         if (response.status === 429) throw new Error("Sorğular çox sıxdır. Bir az sonra yenidən yoxla.");
         throw new Error(detail || "AI xidmətinə qoşulmaq mümkün olmadı. Bir az sonra yenidən yoxla.");
       }
@@ -132,7 +132,7 @@ export default function XyrinAcademy() {
 
   return <main className="academy-page">
     <header className="academy-top"><a href="/" className="academy-brand"><span className="academy-mark">X</span><span>XYRIN <small>AKADEMİYA / ÖYRƏNMƏ SİSTEMİ</small></span></a><span className="academy-status"><i/> AZƏRBAYCAN DİLLİ SUAL MÜHƏRRİKİ</span></header>
-    <section className="academy-hero"><div className="academy-orbit"><BookOpen size={29}/></div><div className="academy-eyebrow">XYRIN EMPIRE · BİLİK ŞÖBƏSİ</div><h1>Biliklərini<br/><em>inkişaf etdir.</em></h1><p>AI ilə yeni tapşırıqlar yarat, biliklərini yoxla və ingilis dilində listening məşqləri et.</p></section>
+    <section className="academy-hero"><div className="academy-orbit"><BookOpen size={29}/></div><div className="academy-eyebrow">XYRIN EMPIRE · BİLİK ŞÖBƏSİ</div><h1>Biliklərini<br/><em>inkişaf etdir.</em></h1><p>Fənnini və sual formatını seç, Azərbaycan dilində tapşırıqlar yarat və biliklərini yoxla.</p></section>
     <section className="academy-workspace">
       <div className="academy-config">
         <div className="academy-section-label"><Sparkles size={15}/> AĞILLI TAPŞIRIQ YARADICISI</div>
@@ -141,7 +141,7 @@ export default function XyrinAcademy() {
           <button className={mode==="listening"?"active":""} onClick={()=>{setMode("listening");setSubject("İngilis dili");stopAudio();}}><Headphones/> İngilis dili — dinləmə</button>
         </div></div>
         {mode==="practice"&&<div className="academy-field"><label>FƏNN</label><select value={subject} onChange={e=>setSubject(e.target.value as typeof subject)}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></div>}
-        <div className="academy-field"><label>{mode==="listening"?"İNGİLİS DİLİ SƏVİYYƏSİ":"ÇƏTİNLİK SƏVİYYƏSİ"}</label><select value={level} onChange={e=>setLevel(e.target.value)}>{(mode==="listening"?["A1","A2","B1","B2","C1"]:["Beginner","Intermediate","Advanced","9-cu sinif"]).map(x=><option key={x}>{x}</option>)}</select></div>
+        <div className="academy-field"><label>{mode==="listening"?"İNGİLİS DİLİ SƏVİYYƏSİ":"ÇƏTİNLİK SƏVİYYƏSİ"}</label><select value={level} onChange={e=>setLevel(e.target.value)}>{(mode==="listening"?["A1","A2","B1","B2","C1"]:["Başlanğıc","Orta","Yüksək","9-cu sinif"]).map(x=><option key={x}>{x}</option>)}</select></div>
         {mode==="practice"&&<><div className="academy-field"><label>SUAL FORMATLARI</label><select value={questionStyle} onChange={e=>setQuestionStyle(e.target.value as QuestionStyle)}><option value="mixed">Qarışıq — bütün uyğun növlər</option><option value="test">Klassik test</option><option value="reading">Mətn üzrə suallar</option><option value="scenario">Situasiya və qərarvermə</option><option value="reasoning">Məntiqi təhlil</option><option value="application">Praktik tətbiq</option></select></div><div className="academy-field"><label>SUALLARIN SAYI</label><select value={count} onChange={e=>setCount(e.target.value)}><option value="5">5 sual</option><option value="10">10 sual</option><option value="15">15 sual</option><option value="20">20 sual</option></select></div></>}
         <button className="academy-generate" onClick={generate} disabled={busy}>{busy?<LoaderCircle className="spin"/>:<Sparkles/>}{busy?"AI hazırlayır...":"Yeni tapşırıqlar yarat"}<ArrowRight/></button>
         {error&&<div className="academy-error">{error}</div>}
