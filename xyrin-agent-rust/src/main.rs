@@ -842,7 +842,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
                             failures.push(format!("{} returned invalid JSON", provider.as_str()));
                             continue;
                         };
-                        if is_academy_task && !valid_academy_payload(&value, expected_academy_count(prompt)) {
+                        if prompt.to_ascii_lowercase().contains("questions") && !valid_academy_payload(&value, expected_academy_count(prompt)) {
                             failures.push(format!("{} returned incomplete Academy questions", provider.as_str()));
                             continue;
                         }
