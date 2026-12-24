@@ -100,8 +100,18 @@ function extractJson(raw: string, expectedCount: number): GeneratedSet {
     answer: Number(q.answer),
     explanation: String(q.explanation || "")
   }));
-  if (questions.some((q: Question) => !q.question || q.options.length !== 4 || !Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3)) {
-    throw new Error("Hazırlanan sualların formatı düzgün deyil. Yenidən yarat.");
+  const normalizedQuestions = questions.map((q: Question) => q.question.trim().toLocaleLowerCase());
+  if (questions.some((q: Question) =>
+    !q.question.trim() ||
+    q.options.length !== 4 ||
+    q.options.some(option => !option.trim()) ||
+    new Set(q.options.map(option => option.trim().toLocaleLowerCase())).size !== 4 ||
+    !Number.isInteger(q.answer) ||
+    q.answer < 0 ||
+    q.answer > 3 ||
+    !q.explanation.trim()
+  ) || new Set(normalizedQuestions).size !== questions.length) {
+    throw new Error("Sualların formatı natamamdır və ya təkrarlanır. Yenidən yarat.");
   }
   return { title: String(data.title || "XYRIN TAPŞIRIQ TOPLUSU"), level: String(data.level || "Fərdi"), passage: data.passage ? String(data.passage) : undefined, questions };
 }
@@ -152,7 +162,7 @@ export default function XyrinAcademy() {
       : `BÜTÜN YARADILMIŞ MƏZMUN TAMAMİLƏ ${language.name.toUpperCase()} DİLİNDƏ OLMALIDIR: title, passage, sual cümlələri, cavab variantları, situasiyalar və izahlar. Azərbaycan dilində sual və ya izah yazma. Dilin təbii qrammatikasından və həmin dilə aid terminologiyadan istifadə et.`;
     const prompt = isListening
       ? "İngilis dili üzrə CEFR " + level + " səviyyəsində dinləmə tapşırığı yarat. " + languageRule + " Passage təbii ingilis dilində, 100-160 söz olsun. " + (count === "10" ? 5 : Number(count)) + " çoxseçimli anlama sualı yarat; suallara əsas fikir, konkret detal, nəticə çıxarma və danışanın məqsədini daxil et. JSON açarları title, level, passage, questions. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və ingilis dilində qısa explanation olsun. Yalnız JSON qaytar, markdown yazma."
-      : "Fənn: " + subject + ". " + (selectedTopic ? "Mövzu: " + selectedTopic + ". YALNIZ bu mövzu üzrə suallar hazırla; başqa mövzulara keçmə. " : "") + "Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. " + languageRule + " Seçilmiş format: " + styleInstructions[questionStyle] + " Suallar təkrarlanmasın, yalnız bir düzgün cavab olsun. Mətn üzrə formatda passage sahəsində " + language.name + " dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və " + language.name + " dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
+      : "Fənn: " + subject + ". " + (selectedTopic ? "Mövzu: " + selectedTopic + ". YALNIZ bu mövzu üzrə suallar hazırla; başqa mövzulara keçmə. " : "") + "Səviyyə: " + level + ". " + count + " orijinal çoxseçimli sual yarat. " + languageRule + " Seçilmiş format: " + styleInstructions[questionStyle] + " Hər sualın dörd variantı dolu və bir-birindən fərqli olsun; yalnız bir dəqiq düzgün cavab seçilsin. Suallar və variantlar bir-birini təkrarlamasın. Hər cavaba qısa, faktiki izah əlavə et. Mətn üzrə formatda passage sahəsində " + language.name + " dilində mətn ver və sualları həmin mətnə bağla. Situasiya suallarında konkret kontekst və qərarvermə tələb et. Riyaziyyat, fizika və kimyada hesablamalar yoxlanıla bilən olsun; tarix və coğrafiyada faktları uydurma. Fənnə uyğun terminologiya, fakt, işarələmə və nümunələrdən istifadə et. JSON açarları title, level, passage, questions olsun. Hər sualda question, dəqiq dörd options, answer (0-3 arası indeks) və " + language.name + " dilində qısa explanation olsun. YALNIZ JSON qaytar, markdown yazma.";
 
     try {
       const expectedCount = isListening ? (count === "10" ? 5 : Number(count)) : Number(count);
