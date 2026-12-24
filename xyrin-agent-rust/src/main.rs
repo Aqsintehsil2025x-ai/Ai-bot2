@@ -6,7 +6,7 @@ use axum::{
     Json, Router,
 };
 use reqwest::Client;
-use futures::stream::{FuturesUnordered, StreamExt};
+use futures::{stream::{FuturesUnordered, StreamExt}, FutureExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use serenity::{async_trait, all::{ActivityData, OnlineStatus, ResumedEvent}, gateway::{ConnectionStage, ShardStageUpdateEvent}, Client as DiscordClient, model::{channel::Message, gateway::{GatewayIntents, Ready}, id::UserId}, prelude::{Context, EventHandler}};
@@ -787,37 +787,56 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
             format!("PARALEL ANA AJAN — İsteği doğrudan çöz; eksiksiz ve uygulanabilir yanıt üret.\n\nGÖREV:\n{prompt}")
         };
         if is_json_task {
-            // Academy structured generation uses the NVIDIA model pool first. The five
-            // NVIDIA requests race in parallel; the first schema-valid result wins.
-            // Gemini is a fallback only if every NVIDIA candidate fails validation.
-            return match ask_nvidia_ensemble(state, prompt, is_emperor, nvidia_model).await {
-                Ok(answer) => Ok((answer, Provider::Nvidia)),
-                Err(nvidia_error) => {
-                    warn!(error = %nvidia_error, "NVIDIA structured generation failed; trying Gemini fallback");
-                    if state.gemini_api_key.is_none() {
-                        Err(nvidia_error)
-                    } else {
-                        match ask_gemini(state, &gemini_task, is_emperor).await {
-                            Ok(answer) => {
-                                if let Some(json_text) = extract_valid_json_object(&answer) {
-                                    if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
-                                        if !prompt.to_ascii_lowercase().contains("questions") || valid_academy_payload(&value) {
-                                            Ok((json_text.to_string(), Provider::Gemini))
-                                        } else {
-                                            Err("Gemini returned incomplete Academy question data".to_string())
-                                        }
-                                    } else {
-                                        Err("Gemini returned invalid JSON".to_string())
-                                    }
-                                } else {
-                                    Err("Gemini returned incomplete JSON".to_string())
-                                }
-                            }
-                            Err(gemini_error) => Err(format!("NVIDIA: {nvidia_error}; Gemini: {gemini_error}")),
+            // Race Gemini against the parallel NVIDIA pool. The first complete,
+            // schema-valid JSON wins; slower requests are cancelled automatically.
+            let mut candidates = FuturesUnordered::new();
+
+            let nvidia_state = state.clone();
+            let nvidia_prompt = prompt.to_string();
+            let nvidia_override = nvidia_model.map(str::to_string);
+            candidates.push(async move {
+                let result = ask_nvidia_ensemble(
+                    &nvidia_state,
+                    &nvidia_prompt,
+                    is_emperor,
+                    nvidia_override.as_deref(),
+                ).await;
+                (Provider::Nvidia, result)
+            }.boxed());
+
+            let gemini_state = state.clone();
+            let gemini_prompt = gemini_task.clone();
+            candidates.push(async move {
+                let result = ask_gemini(&gemini_state, &gemini_prompt, is_emperor).await;
+                (Provider::Gemini, result)
+            }.boxed());
+
+            let mut failures = Vec::new();
+            while let Some((provider, result)) = candidates.next().await {
+                match result {
+                    Ok(answer) => {
+                        let Some(json_text) = extract_valid_json_object(&answer) else {
+                            failures.push(format!("{} returned incomplete JSON", provider.as_str()));
+                            continue;
+                        };
+                        let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) else {
+                            failures.push(format!("{} returned invalid JSON", provider.as_str()));
+                            continue;
+                        };
+                        if is_academy_task && !valid_academy_payload(&value) {
+                            failures.push(format!("{} returned incomplete Academy questions", provider.as_str()));
+                            continue;
                         }
+                        info!(provider = provider.as_str(), "Selected first complete structured AI response");
+                        return Ok((json_text.to_string(), provider));
+                    }
+                    Err(error) => {
+                        warn!(provider = provider.as_str(), error = %error, "Structured AI candidate failed");
+                        failures.push(format!("{}: {}", provider.as_str(), error));
                     }
                 }
-            };
+            }
+            return Err(format!("All structured AI candidates failed: {}", failures.join("; ")));
         }
 
         let (gemini_result, nvidia_result) = tokio::join!(
