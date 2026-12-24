@@ -507,6 +507,64 @@ async fn public_chat_options(headers: HeaderMap) -> Response {
     ]).into_response()
 }
 
+#[derive(Serialize)]
+struct PublicChatSection {
+    provider: String,
+    model: String,
+    content: String,
+}
+
+fn split_public_chat_sections(
+    answer: &str,
+    fallback_provider: &str,
+    fallback_model: &str,
+) -> Vec<PublicChatSection> {
+    let mut sections = Vec::new();
+    let mut provider = fallback_provider.to_string();
+    let mut model = fallback_model.to_string();
+    let mut content = String::new();
+
+    let flush = |sections: &mut Vec<PublicChatSection>, provider: &str, model: &str, content: &mut String| {
+        let trimmed = content.trim();
+        if !trimmed.is_empty() {
+            sections.push(PublicChatSection {
+                provider: provider.to_string(),
+                model: model.to_string(),
+                content: trimmed.to_string(),
+            });
+        }
+        content.clear();
+    };
+
+    for line in answer.lines() {
+        if line.starts_with("## Gemini") {
+            flush(&mut sections, &provider, &model, &mut content);
+            provider = "Gemini".to_string();
+            model = "Gemini".to_string();
+        } else if line.starts_with("## NVIDIA") {
+            flush(&mut sections, &provider, &model, &mut content);
+            provider = "NVIDIA".to_string();
+            model = "NVIDIA NIM".to_string();
+        } else if provider == "NVIDIA" && line.starts_with("### ") {
+            flush(&mut sections, &provider, &model, &mut content);
+            model = line.trim_start_matches('#').trim().to_string();
+        } else {
+            content.push_str(line);
+            content.push('\n');
+        }
+    }
+    flush(&mut sections, &provider, &model, &mut content);
+
+    if sections.is_empty() {
+        sections.push(PublicChatSection {
+            provider: fallback_provider.to_string(),
+            model: fallback_model.to_string(),
+            content: answer.trim().to_string(),
+        });
+    }
+    sections
+}
+
 async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(request): Json<PublicChatRequest>) -> Response {
     if !is_allowed_origin(headers.get("origin").and_then(|v| v.to_str().ok())) {
         return api_error(StatusCode::FORBIDDEN, "Origin not allowed");
@@ -547,7 +605,14 @@ async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(req
                 }
             };
             let provider = if parallel { "gemini+nvidia".to_string() } else { used_provider.as_str().to_string() };
-            let response = Json(DispatchResponse { ok: true, content: answer, provider, model }).into_response();
+            let sections = split_public_chat_sections(&answer, &provider, &model);
+            let response = Json(json!({
+                "ok": true,
+                "content": answer,
+                "provider": provider,
+                "model": model,
+                "sections": sections
+            })).into_response();
             let mut response = response;
             response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
             response.headers_mut().insert("vary", "Origin".parse().unwrap());
@@ -772,7 +837,14 @@ async fn ask_nvidia_ensemble(
 
     while let Some((model, result)) = jobs.next().await {
         match result {
-            Ok(answer) => successful.push((model, answer)),
+            Ok(answer) => {
+                successful.push((model, answer));
+                // Three independent NVIDIA answers are enough for the public chat.
+                // Dropping the remaining futures cancels slower requests and reduces latency.
+                if successful.len() >= 3 {
+                    break;
+                }
+            }
             Err(error) => {
                 warn!(model = %model, error = %error, "NVIDIA ensemble member failed");
                 failures.push(format!("{model}: {error}"));
