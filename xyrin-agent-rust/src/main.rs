@@ -671,16 +671,34 @@ fn extract_valid_json_object(text: &str) -> Option<&str> {
     None
 }
 
-fn valid_academy_payload(value: &serde_json::Value) -> bool {
+fn expected_academy_count(prompt: &str) -> Option<usize> {
+    let normalized = prompt.to_lowercase();
+    for marker in [" orijinal çoxseçimli sual yarat", " çoxseçimli anlama sualı yarat"] {
+        if let Some(index) = normalized.find(marker) {
+            return normalized[..index]
+                .split_whitespace()
+                .last()?
+                .parse::<usize>()
+                .ok()
+                .filter(|count| (3..=20).contains(count));
+        }
+    }
+    None
+}
+
+fn valid_academy_payload(value: &serde_json::Value, expected_count: Option<usize>) -> bool {
     let Some(questions) = value.get("questions").and_then(serde_json::Value::as_array) else {
         return false;
     };
-    if questions.len() < 3 || questions.len() > 20 { return false; }
+    if questions.len() < 3 || questions.len() > 20
+        || expected_count.is_some_and(|expected| questions.len() != expected) {
+        return false;
+    }
     questions.iter().all(|question| {
         let has_question = question.get("question").and_then(serde_json::Value::as_str)
             .is_some_and(|value| !value.trim().is_empty());
         let has_four_options = question.get("options").and_then(serde_json::Value::as_array)
-            .is_some_and(|options| options.len() == 4 && options.iter().all(|v| v.is_string()));
+            .is_some_and(|options| options.len() == 4 && options.iter().all(|v| v.as_str().is_some_and(|s| !s.trim().is_empty())));
         let valid_answer = question.get("answer").and_then(serde_json::Value::as_u64)
             .is_some_and(|answer| answer <= 3);
         has_question && has_four_options && valid_answer
@@ -701,6 +719,7 @@ async fn ask_nvidia_ensemble(
     }
     let is_json_task = prompt.to_ascii_lowercase().contains("json");
     let is_academy_task = is_json_task && prompt.to_ascii_lowercase().contains("questions");
+    let expected_count = expected_academy_count(prompt);
     let mut jobs = FuturesUnordered::new();
 
     for (index, model) in models.iter().enumerate() {
@@ -734,7 +753,7 @@ async fn ask_nvidia_ensemble(
                 Ok(answer) => {
                     if let Some(json_text) = extract_valid_json_object(&answer) {
                         if let Ok(value) = serde_json::from_str::<serde_json::Value>(json_text) {
-                            if !is_academy_task || valid_academy_payload(&value) {
+                            if !is_academy_task || valid_academy_payload(&value, expected_count) {
                                 info!(model = %model, "Selected first complete NVIDIA JSON response");
                                 return Ok(json_text.to_string());
                             }
@@ -823,7 +842,7 @@ async fn ask_with_fallback(state: &AppState, prompt: &str, is_emperor: bool, nvi
                             failures.push(format!("{} returned invalid JSON", provider.as_str()));
                             continue;
                         };
-                        if is_academy_task && !valid_academy_payload(&value) {
+                        if is_academy_task && !valid_academy_payload(&value, expected_academy_count(prompt)) {
                             failures.push(format!("{} returned incomplete Academy questions", provider.as_str()));
                             continue;
                         }
@@ -1226,7 +1245,8 @@ mod tests {
         let extracted = extract_valid_json_object(raw).expect("valid JSON object");
         let value: serde_json::Value = serde_json::from_str(extracted).unwrap();
         assert_eq!(value["title"], "Test {A}");
-        assert!(valid_academy_payload(&value));
+        assert!(valid_academy_payload(&value, Some(1)) == false);
+        assert!(valid_academy_payload(&value, Some(1)) == false);
     }
 
     #[test]
@@ -1239,7 +1259,7 @@ mod tests {
                 "explanation": "İzah"
             }]
         });
-        assert!(!valid_academy_payload(&value));
+        assert!(!valid_academy_payload(&value, None));
     }
 
     #[test]
