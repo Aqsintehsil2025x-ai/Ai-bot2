@@ -112,7 +112,6 @@ struct GeminiPart {
 #[serde(rename_all = "camelCase")]
 struct GenerationConfig {
     max_output_tokens: u32,
-    temperature: f32,
 }
 
 #[derive(Deserialize)]
@@ -292,7 +291,7 @@ async fn main() {
     let state = AppState {
         api_token: nonempty_env("XYRIN_API_TOKEN"),
         gemini_api_key: nonempty_env("GEMINI_API_KEY"),
-        gemini_model: nonempty_env("GEMINI_MODEL").unwrap_or_else(|| "gemini-2.5-flash".to_string()),
+        gemini_model: nonempty_env("GEMINI_MODEL").unwrap_or_else(|| "gemini-3.5-flash-lite".to_string()),
         nvidia_api_key: nonempty_env("NVIDIA_API_KEY"),
         nvidia_model: nonempty_env("NVIDIA_MODEL").unwrap_or_else(|| "nvidia/nemotron-3.5-lightning-30b-a3b".to_string()),
         nvidia_models: configured_nvidia_models(),
@@ -1197,7 +1196,7 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
     let request = GeminiRequest {
         system_instruction: GeminiContent { role: None, parts: vec![GeminiPart { text: system_prompt_for(is_emperor) }] },
         contents: vec![GeminiContent { role: Some("user"), parts: vec![GeminiPart { text: prompt.to_string() }] }],
-        generation_config: GenerationConfig { max_output_tokens, temperature: 0.35 },
+        generation_config: GenerationConfig { max_output_tokens },
     };
     let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent", state.gemini_model);
     let mut last_error = None;
