@@ -28,7 +28,8 @@ const LANGUAGE_TOPICS: Record<string, string[]> = {
   "Fransız dili": ["Les noms", "Les articles", "Les pronoms", "Les adjectifs", "Les adverbes", "Les verbes", "Le présent", "Le passé composé", "L'imparfait", "Le futur", "Les prépositions", "La négation", "Les pronoms relatifs", "La syntaxe", "Le vocabulaire", "La compréhension écrite"],
   "İspan dili": ["Sustantivos", "Artículos", "Pronombres", "Adjetivos", "Adverbios", "Verbos", "Presente", "Pretérito", "Futuro", "Ser y estar", "Preposiciones", "Subjuntivo", "Oraciones", "Vocabulario", "Comprensión lectora"]
 };
-\nconst SUBJECTS = [
+
+const SUBJECTS = [
   "Azərbaycan dili", "İngilis dili", "Riyaziyyat", "Ümumi bilik",
   "Fizika", "Kimya", "Biologiya", "Tarix", "Coğrafiya", "İnformatika",
   "Kompüter elmləri", "Ədəbiyyat", "Məntiq", "Astronomiya", "İqtisadiyyat",
@@ -107,7 +108,8 @@ function extractJson(raw: string, expectedCount: number): GeneratedSet {
 
 export default function XyrinAcademy() {
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>("Azərbaycan dili");
-  const [level, setLevel] = useState("9-cu sinif");\n  const [topic, setTopic] = useState(LANGUAGE_TOPICS["Azərbaycan dili"][0]);\n  const [customTopic, setCustomTopic] = useState("");
+  const [level, setLevel] = useState("9-cu sinif");
+  const [topic, setTopic] = useState(LANGUAGE_TOPICS["Azərbaycan dili"][0]);\n  const [customTopic, setCustomTopic] = useState("");
   const [questionStyle, setQuestionStyle] = useState<QuestionStyle>("mixed");
   const [mode, setMode] = useState<Mode>("practice");
   const [count, setCount] = useState("10");
@@ -197,7 +199,8 @@ export default function XyrinAcademy() {
           <button className={mode==="practice"?"active":""} onClick={()=>{setMode("practice");stopAudio();}}><BookOpen/> Məşq</button>
           <button className={mode==="listening"?"active":""} onClick={()=>{setMode("listening");setSubject("İngilis dili");stopAudio();}}><Headphones/> İngilis dili — dinləmə</button>
         </div></div>
-        {mode==="practice"&&<div className="academy-field"><label>FƏNN</label><select value={subject} onChange={e=>{const next=e.target.value as typeof subject;setSubject(next);setTopic(LANGUAGE_TOPICS[next]?.[0]||"");setCustomTopic("");}}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></div>}\n        {mode==="practice"&&LANGUAGE_TOPICS[subject]&&<div className="academy-field academy-topic-field"><label>MÖVZU SEÇ — {subject.toLocaleUpperCase("az-AZ")}</label><select value={topic} onChange={e=>{setTopic(e.target.value);setCustomTopic("");}}>{LANGUAGE_TOPICS[subject].map(t=><option key={t} value={t}>{t}</option>)}</select><input aria-label="Öz mövzunu yaz" value={customTopic} onChange={e=>setCustomTopic(e.target.value)} placeholder="Və ya başqa mövzunu özün yaz..." /><small>Seçdiyin mövzu üzrə ayrıca suallar hazırlanacaq.</small></div>}
+        {mode==="practice"&&<div className="academy-field"><label>FƏNN</label><select value={subject} onChange={e=>{const next=e.target.value as typeof subject;setSubject(next);setTopic(LANGUAGE_TOPICS[next]?.[0]||"");setCustomTopic("");}}>{SUBJECTS.map(s=><option key={s}>{s}</option>)}</select></div>}
+        {mode==="practice"&&LANGUAGE_TOPICS[subject]&&<div className="academy-field academy-topic-field"><label>MÖVZU SEÇ — {subject.toLocaleUpperCase("az-AZ")}</label><select value={topic} onChange={e=>{setTopic(e.target.value);setCustomTopic("");}}>{LANGUAGE_TOPICS[subject].map(t=><option key={t} value={t}>{t}</option>)}</select><input aria-label="Öz mövzunu yaz" value={customTopic} onChange={e=>setCustomTopic(e.target.value)} placeholder="Və ya başqa mövzunu özün yaz..." /><small>Seçdiyin mövzu üzrə ayrıca suallar hazırlanacaq.</small></div>}
         <div className="academy-field"><label>{mode==="listening"?"İNGİLİS DİLİ SƏVİYYƏSİ":"ÇƏTİNLİK SƏVİYYƏSİ"}</label><select value={level} onChange={e=>setLevel(e.target.value)}>{(mode==="listening"?["A1","A2","B1","B2","C1"]:["Başlanğıc","Orta","Yüksək","9-cu sinif"]).map(x=><option key={x}>{x}</option>)}</select></div>
         {mode==="practice"&&<><div className="academy-field"><label>SUAL FORMATLARI</label><select value={questionStyle} onChange={e=>setQuestionStyle(e.target.value as QuestionStyle)}><option value="mixed">Qarışıq — bütün uyğun növlər</option><option value="test">Klassik test</option><option value="reading">Mətn üzrə suallar</option><option value="scenario">Situasiya və qərarvermə</option><option value="reasoning">Məntiqi təhlil</option><option value="application">Praktik tətbiq</option></select></div><div className="academy-field"><label>SUALLARIN SAYI</label><select value={count} onChange={e=>setCount(e.target.value)}><option value="5">5 sual</option><option value="10">10 sual</option><option value="15">15 sual</option><option value="20">20 sual</option></select></div></>}
         <button className="academy-generate" onClick={generate} disabled={busy}>{busy?<LoaderCircle className="spin"/>:<Sparkles/>}{busy?"AI hazırlayır...":"Yeni tapşırıqlar yarat"}<ArrowRight/></button>
