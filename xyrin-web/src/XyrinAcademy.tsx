@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, AudioLines, BookOpen, CheckCircle2, Headphones, LoaderCircle, Pause, Play, RefreshCw, Sparkles, Volume2 } from "lucide-react";
 import "./academy.css";
 
@@ -109,7 +109,8 @@ function extractJson(raw: string, expectedCount: number): GeneratedSet {
 export default function XyrinAcademy() {
   const [subject, setSubject] = useState<(typeof SUBJECTS)[number]>("Azərbaycan dili");
   const [level, setLevel] = useState("9-cu sinif");
-  const [topic, setTopic] = useState(LANGUAGE_TOPICS["Azərbaycan dili"][0]);\n  const [customTopic, setCustomTopic] = useState("");
+  const [topic, setTopic] = useState(LANGUAGE_TOPICS["Azərbaycan dili"][0]); 
+  const [customTopic, setCustomTopic] = useState("");
   const [questionStyle, setQuestionStyle] = useState<QuestionStyle>("mixed");
   const [mode, setMode] = useState<Mode>("practice");
   const [count, setCount] = useState("10");
@@ -119,9 +120,21 @@ export default function XyrinAcademy() {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [revealed, setRevealed] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const requestController = useRef<AbortController | null>(null);
+
+  // Wake Render's free instance while the learner chooses a subject.
+  useEffect(() => {
+    if (!CORE) return;
+    const controller = new AbortController();
+    fetch(CORE + "/healthz", { cache: "no-store", signal: controller.signal }).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const score = useMemo(() => set ? set.questions.reduce((n, q, i) => n + (answers[i] === q.answer ? 1 : 0), 0) : 0, [set, answers]);
 
   async function generate() {
+    requestController.current?.abort();
+    const controller = new AbortController();
+    requestController.current = controller;
     setBusy(true); setError(""); setSet(null); setAnswers({}); setRevealed(false); stopAudio();
     const isListening = mode === "listening";
     const styleInstructions: Record<QuestionStyle, string> = {
@@ -132,7 +145,8 @@ export default function XyrinAcademy() {
       reasoning: "Səbəb-nəticə, müqayisə, məntiqi təhlil və çoxmərhələli düşünmə tələb edən suallar yarat.",
       application: "Biliklərin praktik tətbiqini yoxla; fənnə uyğun gündəlik həyat, laboratoriya, hesablama, xəritə, kod və ya problem həlli nümunələrindən istifadə et."
     };
-    const language = isListening ? contentLanguage("İngilis dili") : contentLanguage(subject);\n    const selectedTopic = customTopic.trim() || topic;
+    const language = isListening ? contentLanguage("İngilis dili") : contentLanguage(subject);
+    const selectedTopic = customTopic.trim() || topic;
     const languageRule = language.name === "Azərbaycan dili"
       ? "Bütün yaradılmış mətnlər Azərbaycan dilində olsun."
       : `BÜTÜN YARADILMIŞ MƏZMUN TAMAMİLƏ ${language.name.toUpperCase()} DİLİNDƏ OLMALIDIR: title, passage, sual cümlələri, cavab variantları, situasiyalar və izahlar. Azərbaycan dilində sual və ya izah yazma. Dilin təbii qrammatikasından və həmin dilə aid terminologiyadan istifadə et.`;
@@ -152,6 +166,8 @@ export default function XyrinAcademy() {
         const response = await fetch(CORE + "/v1/public-chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          signal: controller.signal,
           body: JSON.stringify({ prompt: prompt + retryInstruction + " Output JSON only." })
         });
         if (!response.ok) {
@@ -174,8 +190,14 @@ export default function XyrinAcademy() {
       }
       if (!generated) throw lastFailure instanceof Error ? lastFailure : new Error("AI cavabı tamamlaya bilmədi. Bir daha yoxla.");
       setSet(generated);
-    } catch (e) { setError(e instanceof Error ? e.message : "Naməlum xəta baş verdi."); }
-    finally { setBusy(false); }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setError(e instanceof Error ? e.message : "Naməlum xəta baş verdi.");
+    } finally {
+      if (requestController.current === controller) {
+        requestController.current = null;
+        setBusy(false);
+      }
+    }
   }
 
   function stopAudio() { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); setSpeaking(false); }
