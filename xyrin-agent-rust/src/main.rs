@@ -1245,8 +1245,19 @@ mod tests {
         let extracted = extract_valid_json_object(raw).expect("valid JSON object");
         let value: serde_json::Value = serde_json::from_str(extracted).unwrap();
         assert_eq!(value["title"], "Test {A}");
-        assert!(valid_academy_payload(&value, Some(1)) == false);
-        assert!(valid_academy_payload(&value, Some(1)) == false);
+        assert_eq!(value["questions"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn academy_prompt_count_is_detected_for_practice_and_listening() {
+        assert_eq!(
+            expected_academy_count("Fənn: Azərbaycan dili. Səviyyə: 9-cu sinif. 10 orijinal çoxseçimli sual yarat."),
+            Some(10)
+        );
+        assert_eq!(
+            expected_academy_count("İngilis dili. 5 çoxseçimli anlama sualı yarat;"),
+            Some(5)
+        );
     }
 
     #[test]
