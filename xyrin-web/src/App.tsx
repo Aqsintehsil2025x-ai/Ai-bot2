@@ -8,6 +8,22 @@ const CORE_BASE = window.location.hostname === "xyrin-empire-web.onrender.com" ?
 const core = CORE_BASE + "/healthz";
 const discordGatewayHealth = CORE_BASE + "/healthz";
 const discordBotInvite = "https://discord.com/oauth2/authorize?client_id=1584168907848163530&scope=bot%20applications.commands&permissions=0";
+async function wakeCore(){
+ let lastError:unknown;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const response=await fetch(core,{cache:"no-store",signal:AbortSignal.timeout(90000)});
+   if(!response.ok)throw new Error("Core health check failed: "+response.status);
+   const data=await response.json().catch(()=>({}));
+   if(data?.status!=="online")throw new Error("Core is not ready yet.");
+   return;
+  }catch(error){
+   lastError=error;
+   if(attempt===0)await new Promise(resolve=>window.setTimeout(resolve,1800));
+  }
+ }
+ throw lastError instanceof Error?lastError:new Error("Core bağlantısı kurulamadı.");
+}
 function Nav(){const [open,setOpen]=useState(false);return <header className="nav"><Link to="/" className="brand"><span className="brand-mark">X</span><span>XYRIN<span className="muted"> / EMPIRE</span></span></Link><button className="mobile-menu" onClick={()=>setOpen(!open)} aria-label="Menüyü aç/kapat">{open?<X/>:<Menu/>}</button><nav className={open?"nav-links open":"nav-links"}><a href="/#capabilities" onClick={()=>setOpen(false)}>Yetenekler</a><a href="/#command-deck" onClick={()=>setOpen(false)}>Sistemler</a><a href="/#architecture" onClick={()=>setOpen(false)}>Mimari</a><a href="/#security" onClick={()=>setOpen(false)}>Güvenlik</a><a href="/#discord" onClick={()=>setOpen(false)}>Discord Bot</a><Link to="/operations" onClick={()=>setOpen(false)}>Operations</Link><Link to="/chat" onClick={()=>setOpen(false)}>Xyrin AI</Link><Link to="/archive" onClick={()=>setOpen(false)}>Arşiv</Link><Link to="/missions" onClick={()=>setOpen(false)}>Misyon Merkezi</Link><Link to="/academy" onClick={()=>setOpen(false)}>Xyrin Academy</Link><Link to="/dashboard" className="nav-login" onClick={()=>setOpen(false)}>Kontrol Merkezi <ArrowUpRight size={15}/></Link></nav></header>}
 function Status(){
  const [checking,setChecking]=useState(false);
@@ -124,7 +140,7 @@ function MissionCenter(){
   setPrompt("");setMessages(prev=>[...prev,{role:"user",content:value}]);setBusy(true);
   const context="Görev: "+active.title+" ("+active.category+"). Görev açıklaması: "+active.summary+" Yanıtını bu görev bağlamına göre ver. Kullanıcı mesajı: "+value;
   try{const response=await fetch(CORE_BASE + "/v1/public-chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:context}),signal:AbortSignal.timeout(55000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"Core şu anda yanıt veremiyor.");const answer=data.content??data.answer??data.response??data.message;if(typeof answer!=="string"||!answer.trim())throw new Error("Core boş yanıt döndürdü. Biraz sonra tekrar dene.");const geminiMarker="## Gemini — Ana çözüm\n";const nvidiaMarker="\n\n## NVIDIA — Paralel analiz ve kontrol\n";let parallel: {gemini:string;nvidia:string}|undefined;if(data.provider==="gemini+nvidia"&&answer.includes(geminiMarker)&&answer.includes(nvidiaMarker)){const start=answer.indexOf(geminiMarker)+geminiMarker.length;const split=answer.indexOf(nvidiaMarker,start);if(split>start){parallel={gemini:answer.slice(start,split).trim(),nvidia:answer.slice(split+nvidiaMarker.length).trim()};}}setMessages(prev=>[...prev,{role:"assistant",content:parallel?"İki model aynı isteği bağımsız görevlerle tamamladı. Bulgular aşağıda ayrı ayrı gösteriliyor.":answer,parallel,meta:[data.provider||"AI",data.model||data.model_name].filter(Boolean).join(" · ")}]);}
-  catch(error){const message=error instanceof DOMException&&error.name==="TimeoutError"?"İstek zaman aşımına uğradı. Core ilk istekte uyanıyor olabilir; tekrar dene.":error instanceof Error?error.message:"Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";setMessages(prev=>[...prev,{role:"assistant",content:message,error:true}]);}
+  catch(error){const message=error instanceof DOMException&&error.name==="TimeoutError"?"İstek zaman aşımına uğradı. Core yanıt vermeyi tamamlayamadı; tekrar dene.":error instanceof TypeError?"Core bağlantısı kurulamadı. Sunucu uyandırılmaya çalışıldı; bağlantını kontrol edip bir daha dene.":error instanceof Error?error.message:"Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";setMessages(prev=>[...prev,{role:"assistant",content:message,error:true}]);}
   finally{setBusy(false);inputRef.current?.focus();}
  }
  function clearChat(){if(busy)return;setMessages([{role:"assistant",content:"Yeni oturum başladı. "+active.title+" görevi için hazırım. Ne üzerinde çalışalım?"}]);setPrompt("");if(saveLocal){try{localStorage.removeItem("xyrin-mission-history")}catch{}}}
@@ -157,7 +173,7 @@ function AIChat(){
  const [nvidiaModel,setNvidiaModel]=useState("");
  const [modelsLoading,setModelsLoading]=useState(true);
  const [modelsError,setModelsError]=useState("");
- useEffect(()=>{let active=true;fetch(CORE_BASE + "/v1/nvidia/models",{cache:"no-store"}).then(async r=>{const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof data.error==="string"?data.error:`HTTP ${r.status}`);return data;}).then(data=>{if(!active)return;const models=Array.isArray(data.models)?data.models.filter((x:unknown)=>typeof x==="string"):[];setNvidiaModels(models);setNvidiaModel((current:string)=>current||data.default||models[0]||"");if(!models.length)setModelsError("NVIDIA API model döndürmedi");}).catch(error=>{if(active){setNvidiaModels([]);setModelsError(error instanceof Error?error.message:"Bağlantı hatası");}}).finally(()=>{if(active)setModelsLoading(false);});return()=>{active=false;}},[]);
+ useEffect(()=>{let active=true;const loadModels=async()=>{try{await wakeCore();if(!active)return;const response=await fetch(CORE_BASE + "/v1/nvidia/models",{cache:"no-store",signal:AbortSignal.timeout(30000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(typeof data.error==="string"?data.error:`HTTP ${response.status}`);if(!active)return;const models=Array.isArray(data.models)?data.models.filter((x:unknown)=>typeof x==="string"):[];setNvidiaModels(models);setNvidiaModel((current:string)=>current||data.default||models[0]||"");if(!models.length)setModelsError("NVIDIA API model döndürmedi");}catch(error){if(active){setNvidiaModels([]);setModelsError(error instanceof Error?error.message:"Core bağlantı xətası");}}finally{if(active)setModelsLoading(false);}};void loadModels();return()=>{active=false;}},[]);
  const [copied,setCopied]=useState<number|null>(null);
  const bottomRef=useRef<HTMLDivElement|null>(null);
  const inputRef=useRef<HTMLTextAreaElement|null>(null);
@@ -166,7 +182,7 @@ function AIChat(){
  async function send(e?:FormEvent, override?:string){
   e?.preventDefault();const value=(override??prompt).trim();if(!value||busy||value.length>2000)return;
   setPrompt("");setMessages(prev=>[...prev,{role:"user",content:value}]);setBusy(true);
-  try{const response=await fetch(CORE_BASE + "/v1/public-chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:value,nvidia_model:nvidiaModel||undefined}),signal:AbortSignal.timeout(55000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"Core şu anda yanıt veremiyor.");const answer=data.content??data.answer??data.response??data.message;if(typeof answer!=="string"||!answer.trim())throw new Error("Core boş yanıt döndürdü. Biraz sonra tekrar dene.");const sections=Array.isArray(data.sections)?data.sections.filter((section:unknown)=>!!section&&typeof section==="object"&&typeof (section as any).provider==="string"&&typeof (section as any).model==="string"&&typeof (section as any).content==="string"):undefined;setMessages(prev=>[...prev,{role:"assistant",content:answer,sections,meta:[data.provider||"AI",data.model||data.model_name].filter(Boolean).join(" · ")}]);}
+  try{await wakeCore();const response=await fetch(CORE_BASE + "/v1/public-chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:value,nvidia_model:nvidiaModel||undefined}),signal:AbortSignal.timeout(120000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||"Core şu anda yanıt veremiyor.");const answer=data.content??data.answer??data.response??data.message;if(typeof answer!=="string"||!answer.trim())throw new Error("Core boş yanıt döndürdü. Biraz sonra tekrar dene.");const sections=Array.isArray(data.sections)?data.sections.filter((section:unknown)=>!!section&&typeof section==="object"&&typeof (section as any).provider==="string"&&typeof (section as any).model==="string"&&typeof (section as any).content==="string"):undefined;setMessages(prev=>[...prev,{role:"assistant",content:answer,sections,meta:[data.provider||"AI",data.model||data.model_name].filter(Boolean).join(" · ")}]);}
   catch(error){const message=error instanceof DOMException&&error.name==="TimeoutError"?"İstek zaman aşımına uğradı. Core ilk istekte uyanıyor olabilir; tekrar dene.":error instanceof Error?error.message:"Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.";setMessages(prev=>[...prev,{role:"assistant",content:message,error:true}]);}
   finally{setBusy(false);inputRef.current?.focus();}
  }
