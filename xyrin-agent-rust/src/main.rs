@@ -385,9 +385,7 @@ fn configured_nvidia_models() -> Vec<String> {
     let defaults = [
         "nvidia/nemotron-3.5-lightning-30b-a3b",
         "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        "nvidia/nemotron-3-ultra-550b-a55b",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-        "nvidia/nemotron-3.5-bolt-e4b",
     ];
     let configured = nonempty_env("NVIDIA_MODELS")
         .map(|value| value.split(',').map(str::trim).filter(|m| !m.is_empty()).map(str::to_string).collect::<Vec<_>>())
@@ -753,8 +751,8 @@ async fn ask_nvidia_ensemble(
         models.retain(|m| m != override_model);
         models.insert(0, override_model.to_string());
     }
-    // Avoid bursting the account with five simultaneous calls. The selected model
-    // is always first; two independent models provide cross-checking and fallback.
+    // Keep exactly three known chat-completion models in parallel. The selected model
+    // is always first; the other two provide independent cross-checking and fallback.
     models.truncate(3);
     let is_json_task = prompt.to_ascii_lowercase().contains("json");
     let is_academy_task = is_json_task && prompt.to_ascii_lowercase().contains("questions");
