@@ -807,13 +807,27 @@ async fn ask_nvidia_ensemble(
         return Err(format!("All NVIDIA JSON-generation requests failed before a valid response was received: {}", failures.join("; ")));
     }
 
-    while let Some((model, result)) = jobs.next().await {
+    // Chat must not wait for every NVIDIA model indefinitely. Start all models
+    // concurrently, then return after the first successful answer plus a short
+    // collection window for any other responses that are already close to done.
+    let mut collection_deadline: Option<tokio::time::Instant> = None;
+    loop {
+        let next = match collection_deadline {
+            Some(deadline) => match tokio::time::timeout_at(deadline, jobs.next()).await {
+                Ok(next) => next,
+                Err(_) => break,
+            },
+            None => jobs.next().await,
+        };
+        let Some((model, result)) = next else { break; };
         match result {
             Ok(answer) => {
                 successful.push((model, answer));
-                // Three independent NVIDIA answers are enough for the public chat.
-                // Dropping the remaining futures cancels slower requests and reduces latency.
-                if successful.len() >= 3 {
+                if collection_deadline.is_none() {
+                    collection_deadline = Some(tokio::time::Instant::now() + Duration::from_secs(5));
+                    info!("First NVIDIA chat response received; collecting other ready model responses for up to 5 seconds");
+                }
+                if successful.len() >= models.len() {
                     break;
                 }
             }
@@ -827,13 +841,16 @@ async fn ask_nvidia_ensemble(
         return Err(format!("All NVIDIA ensemble models failed: {}", failures.join("; ")));
     }
     info!(successful_models = successful.len(), configured_models = models.len(), "NVIDIA parallel ensemble completed");
-    let mut combined = String::from("## NVIDIA — paralel modellerin sonuçları\n");
+    let mut combined = String::from("## NVIDIA — paralel modellərin nəticələri\n");
     for (model, answer) in successful {
         let bounded: String = answer.chars().take(2_000).collect();
         combined.push_str(&format!("\n### {model}\n{bounded}\n"));
     }
     if !failures.is_empty() {
-        combined.push_str(&format!("\nQeyd: {} model bu sorğuda cavab verə bilmədi.", failures.len()));
+        combined.push_str(&format!("\nQeyd: {} NVIDIA modeli bu sorğuda cavab verə bilmədi.", failures.len()));
+    }
+    if collection_deadline.is_some() {
+        combined.push_str("\nQeyd: Gecikən paralel modellər üçün gözləmə dayandırıldı; vaxtında gələn nəticələr göstərilir.");
     }
     Ok(combined.chars().take(MAX_REPLY_CHARS).collect())
 }
