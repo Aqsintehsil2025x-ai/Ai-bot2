@@ -15,7 +15,7 @@ use subtle::ConstantTimeEq;
 use tokio::{net::TcpListener, sync::{Mutex, RwLock, Semaphore}};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
-use tower_http::services::{ServeDir, ServeFile};
+use tower_http::{cors::CorsLayer, services::{ServeDir, ServeFile}};
 
 const MAX_PROMPT_CHARS: usize = 4_000;
 const MAX_REPLY_CHARS: usize = 12_000;
@@ -363,6 +363,7 @@ async fn main() {
         .route("/v1/dispatch", post(dispatch))
         .route("/v1/public-chat", post(public_chat).options(public_chat_options))
         .route("/v1/nvidia/models", get(nvidia_models))
+        .layer(CorsLayer::new().allow_origin(tower_http::cors::Any).allow_methods(tower_http::cors::Any).allow_headers(tower_http::cors::Any))
         .layer(DefaultBodyLimit::max(16 * 1024))
         .fallback_service(frontend)
         .with_state(state);
@@ -447,51 +448,17 @@ async fn health(State(state): State<AppState>) -> Response {
 }
 
 async fn nvidia_models(State(state): State<AppState>) -> Response {
-    // The catalogue contains public model identifiers only; the API key remains server-side.
-    // If NVIDIA's catalogue endpoint is unavailable, keep the UI usable with configured models.
-    let result = if let Some(api_key) = state.nvidia_api_key.as_deref() {
-        let base = state.nvidia_base_url.trim().trim_end_matches('/');
-        let api_root = base.strip_suffix("/chat/completions").unwrap_or(base).trim_end_matches('/');
-        let models_url = format!("{}/models", api_root);
-        match state.http.get(&models_url).bearer_auth(api_key).send().await {
-            Ok(response) if response.status().is_success() => match response.json::<NvidiaModelsResponse>().await {
-                Ok(body) => {
-                    let mut models: Vec<String> = body.data.unwrap_or_default().into_iter()
-                        .map(|m| m.id.trim().to_string())
-                        .filter(|id| !id.is_empty())
-                        .collect();
-                    models.sort();
-                    models.dedup();
-                    if models.is_empty() {
-                        warn!("NVIDIA model catalogue was empty; using configured model list");
-                        configured_models_response(&state, "NVIDIA catalogue returned an empty list")
-                    } else {
-                        Json(json!({"ok":true,"models":models,"default":state.nvidia_model,"source":"nvidia_catalogue"})).into_response()
-                    }
-                }
-                Err(err) => {
-                    warn!(error = %err, "NVIDIA model catalogue returned an unreadable response; using configured model list");
-                    configured_models_response(&state, "NVIDIA catalogue response could not be parsed")
-                }
-            },
-            Ok(response) => {
-                let status = response.status();
-                warn!(%status, url = %models_url, "NVIDIA model catalogue request was rejected; using configured model list");
-                configured_models_response(&state, &format!("NVIDIA catalogue returned HTTP {}", status))
-            }
-            Err(err) => {
-                warn!(error = %err, url = %models_url, "NVIDIA model catalogue request failed; using configured model list");
-                configured_models_response(&state, "NVIDIA catalogue is temporarily unavailable")
-            }
-        }
+    // Return the server-configured model allowlist immediately. Discovery must not
+    // depend on NVIDIA upstream catalogue availability; inference validates each model.
+    let mut models = state.nvidia_models.clone();
+    models.sort();
+    models.dedup();
+    let default = if models.iter().any(|model| model == &state.nvidia_model) {
+        state.nvidia_model.clone()
     } else {
-        (StatusCode::PRECONDITION_FAILED, Json(json!({"ok":false,"error":"NVIDIA API key is not configured"}))).into_response()
+        models.first().cloned().unwrap_or_default()
     };
-    let mut response = result;
-    response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
-    response.headers_mut().insert("vary", "Origin".parse().unwrap());
-    response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
-    response
+    Json(json!({"ok":true,"models":models,"default":default,"source":"configured"})).into_response()
 }
 
 fn configured_models_response(state: &AppState, reason: &str) -> Response {
