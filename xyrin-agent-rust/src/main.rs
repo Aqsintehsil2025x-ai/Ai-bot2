@@ -484,7 +484,9 @@ fn is_allowed_origin(origin: Option<&str>) -> bool {
 }
 
 async fn public_chat_options(headers: HeaderMap) -> Response {
-    if !is_allowed_origin(headers.get("origin").and_then(|v| v.to_str().ok())) {
+    let origin = headers.get("origin").and_then(|v| v.to_str().ok()).unwrap_or("<missing>");
+    if !is_allowed_origin(Some(origin)) {
+        warn!(origin = %origin, "Rejected public chat preflight");
         return StatusCode::FORBIDDEN.into_response();
     }
     (StatusCode::NO_CONTENT, [
@@ -555,7 +557,15 @@ fn split_public_chat_sections(
 }
 
 async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(request): Json<PublicChatRequest>) -> Response {
-    if !is_allowed_origin(headers.get("origin").and_then(|v| v.to_str().ok())) {
+    let origin = headers.get("origin").and_then(|v| v.to_str().ok()).unwrap_or("<missing>");
+    info!(
+        origin = %origin,
+        model_override = request.nvidia_model.is_some(),
+        prompt_chars = request.prompt.chars().count(),
+        "Public chat request received"
+    );
+    if !is_allowed_origin(Some(origin)) {
+        warn!(origin = %origin, "Rejected public chat origin");
         return api_error(StatusCode::FORBIDDEN, "Origin not allowed");
     }
     if let Some(model) = request.nvidia_model.as_deref() {
