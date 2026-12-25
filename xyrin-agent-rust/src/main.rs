@@ -624,28 +624,15 @@ async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(reques
     let (content, provider, model) = match command.as_str() {
         "ping" => ("Xyrin Agent Core bağlantısı aktivdir.".to_string(), "none".to_string(), "xyrin-agent-rust/0.2.0".to_string()),
         "agent" => {
-            let selected = *state.selected_provider.read().await;
-            let available = provider_configured(&state, selected);
-            let readiness = if available { "hazırdır" } else { "API açarı gözlənilir" };
-            (format!("Xyrin Agent Rust Core online. Seçilmiş AI: {} ({readiness}).", selected.as_str()), selected.as_str().to_string(), "xyrin-agent-rust/0.2.0".to_string())
+            let ready = state.nvidia_api_key.is_some();
+            let readiness = if ready { "hazırdır" } else { "NVIDIA_API_KEY gözlənilir" };
+            (format!("Xyrin Agent Rust Core online. NVIDIA paralel sistemi {readiness}."), "nvidia".to_string(), "xyrin-agent-rust/0.2.0".to_string())
         }
         "help" => ("Komandalar: ping, agent, help, model, ask. AI xidməti NVIDIA modellərini paralel işlədir.".to_string(), "none".to_string(), "xyrin-agent-rust/0.2.0".to_string()),
         "model" => {
             if discord_user_id.is_none() { return api_error(StatusCode::BAD_REQUEST, "Geçerli bir Discord kullanıcı kimliği gerekli."); }
             if !is_emperor { return api_error(StatusCode::FORBIDDEN, "Model sağlayıcısını yalnızca İmparator değiştirebilir."); }
-            let requested = request.prompt.trim();
-            if requested.is_empty() || requested.eq_ignore_ascii_case("status") {
-                let selected = *state.selected_provider.read().await;
-                (format!("Aktiv AI: NVIDIA paralel modellər.", selected.as_str()), selected.as_str().to_string(), "provider-selector".to_string())
-            } else if let Some(provider) = Provider::from_str(requested) {
-                if !provider_configured(&state, provider) {
-                    return api_error(StatusCode::PRECONDITION_FAILED, "Bu provayder üçün API açarı Render-də konfiqurasiya edilməyib");
-                }
-                *state.selected_provider.write().await = provider;
-                (format!("AI provayderi dəyişdirildi: {}.", provider.as_str()), provider.as_str().to_string(), "provider-selector".to_string())
-            } else {
-                return api_error(StatusCode::BAD_REQUEST, "Yalnız NVIDIA paralel rejimi aktivdir.");
-            }
+            ("Aktiv AI: yalnız NVIDIA modelləri paralel işləyir.".to_string(), "nvidia".to_string(), "provider-selector".to_string())
         }
         "ask" | "public_ask" => {
             if command == "ask" && discord_user_id.is_none() { return api_error(StatusCode::BAD_REQUEST, "Geçerli bir Discord kullanıcı kimliği gerekli."); }
