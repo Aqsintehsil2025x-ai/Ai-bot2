@@ -445,8 +445,7 @@ async fn health(State(state): State<AppState>) -> Response {
 
 async fn nvidia_models(State(state): State<AppState>) -> Response {
     // The catalogue contains public model identifiers only; the API key remains server-side.
-    // Do not reject requests based on Origin: CORS below limits browser access to our website,
-    // while allowing health checks and direct diagnostics to receive the real HTTP response.
+    // If NVIDIA's catalogue endpoint is unavailable, keep the UI usable with configured models.
     let result = if let Some(api_key) = state.nvidia_api_key.as_deref() {
         let base = state.nvidia_base_url.trim().trim_end_matches('/');
         let api_root = base.strip_suffix("/chat/completions").unwrap_or(base).trim_end_matches('/');
@@ -460,21 +459,26 @@ async fn nvidia_models(State(state): State<AppState>) -> Response {
                         .collect();
                     models.sort();
                     models.dedup();
-                    Json(json!({"ok":true,"models":models,"default":state.nvidia_model})).into_response()
+                    if models.is_empty() {
+                        warn!("NVIDIA model catalogue was empty; using configured model list");
+                        configured_models_response(&state, "NVIDIA catalogue returned an empty list")
+                    } else {
+                        Json(json!({"ok":true,"models":models,"default":state.nvidia_model,"source":"nvidia_catalogue"})).into_response()
+                    }
                 }
                 Err(err) => {
-                    warn!(error = %err, "NVIDIA model catalogue returned an unreadable response");
-                    (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue response could not be parsed"}))).into_response()
+                    warn!(error = %err, "NVIDIA model catalogue returned an unreadable response; using configured model list");
+                    configured_models_response(&state, "NVIDIA catalogue response could not be parsed")
                 }
             },
             Ok(response) => {
                 let status = response.status();
-                warn!(%status, url = %models_url, "NVIDIA model catalogue request was rejected");
-                (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":format!("NVIDIA catalogue returned HTTP {}", status)}))).into_response()
+                warn!(%status, url = %models_url, "NVIDIA model catalogue request was rejected; using configured model list");
+                configured_models_response(&state, &format!("NVIDIA catalogue returned HTTP {}", status))
             }
             Err(err) => {
-                warn!(error = %err, url = %models_url, "NVIDIA model catalogue request failed");
-                (StatusCode::BAD_GATEWAY, Json(json!({"ok":false,"error":"NVIDIA catalogue is temporarily unavailable"}))).into_response()
+                warn!(error = %err, url = %models_url, "NVIDIA model catalogue request failed; using configured model list");
+                configured_models_response(&state, "NVIDIA catalogue is temporarily unavailable")
             }
         }
     } else {
@@ -486,6 +490,25 @@ async fn nvidia_models(State(state): State<AppState>) -> Response {
     response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
     response
 }
+
+fn configured_models_response(state: &AppState, reason: &str) -> Response {
+    let mut models = state.nvidia_models.clone();
+    models.sort();
+    models.dedup();
+    let default = if models.iter().any(|model| model == &state.nvidia_model) {
+        state.nvidia_model.clone()
+    } else {
+        models.first().cloned().unwrap_or_else(|| state.nvidia_model.clone())
+    };
+    Json(json!({
+        "ok": true,
+        "models": models,
+        "default": default,
+        "source": "configured_fallback",
+        "warning": reason
+    })).into_response()
+}
+
 fn is_allowed_origin(origin: Option<&str>) -> bool {
     let Some(origin) = origin else { return false; };
     origin == "https://xyrin-empire-web.onrender.com"
