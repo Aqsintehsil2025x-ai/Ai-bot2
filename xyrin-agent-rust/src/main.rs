@@ -438,6 +438,9 @@ async fn health(State(state): State<AppState>) -> Response {
         discord_configured: nonempty_env("DISCORD_BOT_TOKEN").is_some(),
         discord_gateway_connected: state.discord_gateway_connected.load(Ordering::Relaxed),
     }).into_response();
+    // The web frontend is hosted on a different Render origin; expose health
+    // status to its browser fetches or wakeCore() fails with a CORS NetworkError.
+    response.headers_mut().insert("access-control-allow-origin", "https://xyrin-empire-web.onrender.com".parse().unwrap());
     response.headers_mut().insert("cache-control", "no-store".parse().unwrap());
     response.headers_mut().insert("vary", "Origin".parse().unwrap());
     response
