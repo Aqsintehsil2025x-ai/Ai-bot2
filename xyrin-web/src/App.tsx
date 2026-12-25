@@ -5,7 +5,6 @@ import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom"
 import { ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, Check, ChevronRight, CircleDot, Command, Cpu, Database, Fingerprint, Globe2, LockKeyhole, Menu, Network, Radar, Search, ShieldCheck, Sparkles, X, Workflow, ScanSearch, Layers, FileSearch, Gauge, KeyRound, Send, Trash2, Copy, Sparkle, RotateCcw, Zap, Maximize2, Minimize2, RadioTower, Bookmark } from "lucide-react";
 
 const CORE_BASE = "https://xyrin-agent-core-5wk7.onrender.com";
-const DEFAULT_NVIDIA_MODELS = ["nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-super-vl-120b-a12b","nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"];
 const core = CORE_BASE + "/healthz";
 const discordGatewayHealth = CORE_BASE + "/healthz";
 const discordBotInvite = "https://discord.com/oauth2/authorize?client_id=1584168907848163530&scope=bot%20applications.commands&permissions=0";
