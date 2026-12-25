@@ -804,7 +804,7 @@ async fn ask_nvidia_ensemble(
                 }
             }
         }
-        return Err(format!("All NVIDIA models returned invalid or incomplete JSON: {}", failures.join("; ")));
+        return Err(format!("All NVIDIA JSON-generation requests failed before a valid response was received: {}", failures.join("; ")));
     }
 
     while let Some((model, result)) = jobs.next().await {
@@ -947,8 +947,10 @@ async fn web_search(state: &AppState, query: &str) -> Result<String, String> {
             }
             Ok(result) => { response = Some(result); break; }
             Err(err) => {
-                last_error = Some(err.to_string());
-                if attempt == 1 { break; }
+                last_error = Some(format!("{err:#}"));
+                // A provider-side generation timeout is not helped by immediately
+                // replaying the same expensive request; return a precise diagnostic.
+                if err.is_timeout() || attempt == 1 { break; }
                 tokio::time::sleep(Duration::from_millis(450)).await;
             }
         }
@@ -1103,7 +1105,7 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
             .bearer_auth(api_key)
             .header("Accept", "application/json")
             .json(&request)
-            .timeout(Duration::from_secs(55))
+            .timeout(Duration::from_secs(150))
             .send().await {
             Ok(result) if result.status().is_server_error() || result.status() == StatusCode::TOO_MANY_REQUESTS => {
                 let status = result.status();
