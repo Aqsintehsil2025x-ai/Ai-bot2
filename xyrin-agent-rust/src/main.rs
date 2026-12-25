@@ -428,7 +428,6 @@ async fn root() -> &'static str {
 }
 
 async fn health(State(state): State<AppState>) -> Response {
-    let selected = *state.selected_provider.read().await;
     let mut response = Json(HealthResponse {
         status: "online",
         service: "xyrin-agent-rust",
@@ -537,7 +536,7 @@ fn split_public_chat_sections(
             flush(&mut sections, &provider, &model, &mut content);
             provider = "NVIDIA".to_string();
             model = "NVIDIA NIM".to_string();
-        } else if provider == "NVIDIA" && line.starts_with("### ") {
+        } else if provider.eq_ignore_ascii_case("nvidia") && line.starts_with("### ") {
             flush(&mut sections, &provider, &model, &mut content);
             model = line.trim_start_matches('#').trim().to_string();
         } else {
@@ -586,8 +585,7 @@ async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(req
     };
     let enriched = enrich_prompt_with_web(&state, prompt).await;
     match ask_with_fallback(&state, &enriched, false, request.nvidia_model.as_deref()).await {
-        Ok((answer, used_provider)) => {
-            let parallel = false;
+        Ok((answer, _used_provider)) => {
             let model = format!("NVIDIA parallel ensemble [{}]", state.nvidia_models.join(", "));
             let provider = "nvidia".to_string();
             let sections = split_public_chat_sections(&answer, &provider, &model);
