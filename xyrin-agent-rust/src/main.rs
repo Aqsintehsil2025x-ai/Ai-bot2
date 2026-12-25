@@ -613,7 +613,9 @@ async fn public_chat(State(state): State<AppState>, headers: HeaderMap, Json(req
         }
         Err(err) => {
             warn!(error = %err, "Public website chat request failed");
-            api_error(StatusCode::BAD_GATEWAY, "AI hizmeti şu anda yanıt veremiyor. Lütfen sonra tekrar deneyin.")
+            let detail = state.nvidia_api_key.as_deref().map(|key| err.replace(key, "[REDACTED]")).unwrap_or(err);
+            let detail: String = detail.chars().take(700).collect();
+            api_error(StatusCode::BAD_GATEWAY, &format!("AI cavab yarada bilmədi: {detail}"))
         }
     }
 }
@@ -771,9 +773,11 @@ async fn ask_nvidia_ensemble(
     let mut models = state.nvidia_models.clone();
     if let Some(override_model) = model_override.filter(|m| !m.trim().is_empty()) {
         models.retain(|m| m != override_model);
-        if models.len() == 5 { models.pop(); }
         models.insert(0, override_model.to_string());
     }
+    // Avoid bursting the account with five simultaneous calls. The selected model
+    // is always first; two independent models provide cross-checking and fallback.
+    models.truncate(3);
     let is_json_task = prompt.to_ascii_lowercase().contains("json");
     let is_academy_task = is_json_task && prompt.to_ascii_lowercase().contains("questions");
     let expected_count = expected_academy_count(prompt);
@@ -1237,7 +1241,7 @@ async fn ask_gemini(state: &AppState, prompt: &str, is_emperor: bool) -> Result<
 async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_override: Option<&str>) -> Result<String, String> {
     let api_key = state.nvidia_api_key.as_deref().ok_or_else(|| "NVIDIA API key missing".to_string())?;
     // Keep JSON responses complete; ordinary chat remains on the smaller output budget.
-    let max_tokens = if prompt.to_ascii_lowercase().contains("json") { 12000 } else { 1200 };
+    let max_tokens = if prompt.to_ascii_lowercase().contains("json") { 12000 } else { 2048 };
     let request = NvidiaRequest {
         model: model_override.filter(|model| !model.trim().is_empty()).unwrap_or(&state.nvidia_model).to_string(),
         messages: vec![
@@ -1252,7 +1256,12 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
     let mut response = None;
     let mut last_error = None;
     for attempt in 0..2 {
-        match state.http.post(&state.nvidia_base_url).bearer_auth(api_key).json(&request).send().await {
+        match state.http.post(&state.nvidia_base_url)
+            .bearer_auth(api_key)
+            .header("Accept", "application/json")
+            .json(&request)
+            .timeout(Duration::from_secs(55))
+            .send().await {
             Ok(result) if result.status().is_server_error() || result.status() == StatusCode::TOO_MANY_REQUESTS => {
                 let status = result.status();
                 let detail = result.text().await.unwrap_or_default();
@@ -1276,7 +1285,7 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
         }
     }
     let response = response.ok_or_else(|| last_error.unwrap_or_else(|| "NVIDIA request failed".to_string()))?;
-    let body: NvidiaResponse = response.json().await.map_err(|e| e.to_string())?;
+    let body: NvidiaResponse = response.json().await.map_err(|e| format!("NVIDIA response JSON parse error: {e}"))?;
     let choice = body.choices.and_then(|mut c| c.drain(..).next())
         .ok_or_else(|| "NVIDIA returned no completion choice".to_string())?;
     if choice.finish_reason.as_deref() == Some("length") {
