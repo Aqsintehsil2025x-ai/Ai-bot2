@@ -265,7 +265,7 @@ impl EventHandler for DiscordHandler {
                     text
                 }
                 Err(err) => {
-                    error!(error = %err, "Discord mention AI request failed on both providers");
+                    error!(error = %err, "Discord mention NVIDIA request failed");
                     "Yapay zekâ hizmetleri şu anda yanıt vermiyor. Lütfen biraz sonra tekrar deneyin.".to_string()
                 }
             }
@@ -652,7 +652,7 @@ async fn dispatch(State(state): State<AppState>, headers: HeaderMap, Json(reques
                     Provider::Nvidia => format!("NVIDIA ensemble [{}]", state.nvidia_models.join(", ")),
                 }),
                 Err(message) => {
-                    error!(%message, "AI request failed on both providers");
+                    error!(%message, "NVIDIA-only AI request failed");
                     return api_error(StatusCode::BAD_GATEWAY, "Her iki AI sağlayıcısı da şu anda yanıt vermiyor");
                 }
             }
@@ -1123,8 +1123,19 @@ async fn ask_nvidia(state: &AppState, prompt: &str, is_emperor: bool, model_over
             }
             Ok(result) => { response = Some(result); break; }
             Err(err) => {
-                last_error = Some(err.to_string());
-                if attempt == 1 { break; }
+                let category = if err.is_timeout() {
+                    "timeout"
+                } else if err.is_connect() {
+                    "connection"
+                } else {
+                    "request"
+                };
+                last_error = Some(format!("NVIDIA {category} error: {err:#}"));
+                // Retrying a timed-out inference repeats the same expensive request.
+                // Retry only a connection failure once; preserve the full source chain.
+                if err.is_timeout() || !err.is_connect() || attempt == 1 {
+                    break;
+                }
                 tokio::time::sleep(Duration::from_millis(650)).await;
             }
         }
